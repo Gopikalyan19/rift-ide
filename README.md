@@ -151,7 +151,7 @@ Vite prints two addresses:
 | ✅ | Live Server | Real web server for the workspace with live reload |
 | ✅ | Backend: file API | Node + Express server for real files in `workspace/` (build guide steps 1–2) |
 | ✅ | Terminal | Real shell (PowerShell / bash) in the Panel via node-pty; this computer only until login (step 4) |
-| 🟡 | Run and watch | ✅ Run/Stop dev servers with output and app preview (step 5) · ⬜ file viewers, auto-refresh on disk changes (steps 6–7) |
+| ✅ | Run and watch | Run/Stop with app preview, file viewers (images, PDF, media, CSV), auto-refresh on disk changes (steps 5–7) |
 | ⬜ | Git | Changes, diffs, commits, branches (step 9) |
 | ⬜ | AI agent | Free local models via Ollama or free cloud tiers, diff review and undo (steps 10–11) |
 | ⬜ | Language servers and debugger | Autocomplete, errors, breakpoints (steps 12–13) |

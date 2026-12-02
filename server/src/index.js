@@ -1,4 +1,4 @@
-// Rift backend: real files, terminal and Run for the Rift web app (build guide steps 1–5).
+// Rift backend: real files, terminal and Run for the Rift web app (build guide steps 1–7).
 import express from "express";
 import http from "node:http";
 import fs from "node:fs/promises";
@@ -7,6 +7,7 @@ import { PORT, HOST, ROOT } from "./config.js";
 import { safePath, toRel } from "./safePath.js";
 import { terminalWss, localOnly } from "./terminal.js";
 import * as run from "./run.js";
+import { eventsWss, watchWorkspace } from "./watcher.js";
 
 const IGNORED = new Set(["node_modules", ".git", "dist"]);
 const TEXT = /\.(html?|css|m?js|cjs|jsx|tsx?|json|md|txt|py|svg|xml|ya?ml|toml|env|sh|sql|java|c|cpp|h|cs|go|rs|rb|php|vue|svelte)$/i;
@@ -107,7 +108,8 @@ app.use((err, _req, res, _next) => {
 
 await fs.mkdir(ROOT, { recursive: true });
 const server = http.createServer(app);
-const sockets = { "/ws/terminal": terminalWss, "/ws/run": run.runWss };
+watchWorkspace();
+const sockets = { "/ws/terminal": terminalWss, "/ws/run": run.runWss, "/ws/events": eventsWss };
 server.on("upgrade", (req, socket, head) => {
   const wss = sockets[new URL(req.url, "http://x").pathname];
   if (!wss) return socket.destroy();

@@ -30,6 +30,7 @@ import { initTerminal, clearTerminal } from "./panels/terminal.js";
 import { initOutput, clearOutput } from "./panels/output.js";
 import { initAI } from "./panels/ai.js";
 import { initRun, startRun, stopRun, runState, appUrl } from "./run.js";
+import { initWatch } from "./watch.js";
 import { toast, showMenu, extname } from "./ui.js";
 import { logo, NAME, TAGLINE, VERSION } from "./brand.js";
 import {
@@ -247,6 +248,7 @@ async function start() {
   initOutput($("#output"), $("#problems"));
   initAI($("#ai"));
   initRun();
+  initWatch();
   initStatusbar($("#statusbar"));
   initKeyrow($("#keyrow"));
 

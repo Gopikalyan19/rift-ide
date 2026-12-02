@@ -4,6 +4,7 @@ import { state, emit, isDirty } from "./store.js";
 import { toast, basename, dirname } from "./ui.js";
 import { ask, choose, confirmDanger } from "./dialog.js";
 import { saveExternal } from "./workspace.js";
+import { isBinary } from "./panels/viewer.js";
 
 const under = (p, dir) => p === dir || p.startsWith(dir + "/");
 const validName = (v) => (/[\\:*?"<>|]/.test(v) ? 'Names can\'t contain \\ : * ? " < > |' : v.split("/").some((s) => s === ".." || s === ".") ? "Names can't contain . or .. segments" : null);
@@ -38,8 +39,10 @@ export async function openFile(path, line) {
   for (const [prefix, opener] of virtualOpeners) if (path.startsWith(prefix)) return opener(path);
   try {
     if (!state.tabs.some((t) => t.path === path)) {
-      const content = await api.readFile(path);
-      state.tabs.push({ path, content, saved: content });
+      // images, PDFs, audio, video: shown in a viewer (panels/viewer.js), never loaded as text
+      const binary = isBinary(path);
+      const content = binary ? "" : await api.readFile(path);
+      state.tabs.push({ path, content, saved: content, binary });
     }
     state.active = path;
     state.selectedDir = dirname(path);
@@ -115,7 +118,7 @@ export function updateContent(path, content) {
 export async function saveFile(path = state.active, { quiet = false } = {}) {
   const tab = state.tabs.find((t) => t.path === path);
   if (!tab) return false;
-  if (tab.virtual) return true; // pages have nothing to save
+  if (tab.virtual || tab.binary) return true; // pages and viewers have nothing to save (and must never write "" over an image)
   if (!isDirty(tab) && quiet) return true;
   try {
     const content = tab.content;

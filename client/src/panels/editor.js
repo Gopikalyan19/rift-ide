@@ -15,6 +15,7 @@ import { updateContent } from "../files.js";
 import { extname } from "../ui.js";
 import { editorThemeFor } from "../editorTheme.js";
 import { initWelcome } from "./welcome.js";
+import { renderViewer } from "./viewer.js";
 import { isEnabled, languageExtensionFor } from "../extensions.js";
 
 let view;
@@ -130,6 +131,17 @@ export function initEditor(host) {
     }
     if (currentPath === from) currentPath = null;
   });
+  // file changed on disk (watch.js): swap in the new text, keeping undo history
+  on("reloaded", (path) => {
+    const tab = state.tabs.find((t) => t.path === path);
+    if (tab?.binary) return path === currentPath && renderViewer(pageEl, tab);
+    const doc = state.tabs.find((t) => t.path === path)?.content ?? "";
+    const st = path === currentPath ? view.state : states.get(path);
+    if (!st || st.doc.toString() === doc) return;
+    const tr = { changes: { from: 0, to: st.doc.length, insert: doc } };
+    if (path === currentPath) view.dispatch(tr);
+    else states.set(path, st.update(tr).state);
+  });
   on("reveal", ({ path, line }) => path === currentPath && revealLine(line));
   on("layout", () => view.requestMeasure());
   // an extension was enabled/disabled: re-apply language support to every open file
@@ -165,7 +177,7 @@ function show() {
   const tab = activeTab();
 
   // page tabs (extension details…) replace the code editor
-  const render = tab?.virtual && [...pages].find(([prefix]) => tab.path.startsWith(prefix))?.[1];
+  const render = tab?.binary ? renderViewer : tab?.virtual && [...pages].find(([prefix]) => tab.path.startsWith(prefix))?.[1];
   pageEl.style.display = render ? "block" : "none";
   if (render) {
     welcome.style.display = "none";

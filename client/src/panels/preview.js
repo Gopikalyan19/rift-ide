@@ -123,6 +123,19 @@ async function render(force = false) {
     return;
   }
 
+  if (tab.binary) return empty("Image", basename(tab.path), "Shown in the editor.");
+
+  if (ext === "csv" || ext === "tsv") {
+    const rows = parseCsv(tab.content, ext === "tsv" ? "\t" : ",");
+    const shown = rows.slice(0, 1001); // header + first 1,000 rows
+    const cells = (r, tag) => r.map((c) => `<${tag}>${esc(c)}</${tag}>`).join("");
+    root.innerHTML = `<div class="preview-table"><table>
+      <thead><tr>${cells(shown[0] ?? [], "th")}</tr></thead>
+      <tbody>${shown.slice(1).map((r) => `<tr>${cells(r, "td")}</tr>`).join("")}</tbody></table>
+      ${rows.length > shown.length ? `<div class="preview-note">Showing 1,000 of ${(rows.length - 1).toLocaleString()} rows</div>` : ""}</div>`;
+    return;
+  }
+
   if (ext === "svg") {
     const url = URL.createObjectURL(new Blob([tab.content], { type: "image/svg+xml" }));
     root.innerHTML = `<div class="preview-empty"><img style="max-width:100%;max-height:100%" src="${url}" alt=""></div>`;
@@ -130,6 +143,25 @@ async function render(force = false) {
   }
 
   empty("Eye", "No preview", `.${ext || "?"} files can't be previewed yet.`);
+}
+
+/** CSV → rows of cells. Handles quoted fields with commas, "" escapes and line breaks. */
+function parseCsv(text, sep) {
+  const rows = [[]];
+  let cell = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (quoted) {
+      if (ch === '"' && text[i + 1] === '"') cell += text[i++];
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"' && !cell) quoted = true;
+    else if (ch === sep) rows.at(-1).push(cell), (cell = "");
+    else if (ch === "\n") rows.at(-1).push(cell.replace(/\r$/, "")), rows.push([]), (cell = "");
+    else cell += ch;
+  }
+  rows.at(-1).push(cell);
+  return rows.filter((r) => r.length > 1 || r[0] !== "");
 }
 
 function empty(ic, title, text, isError = false) {

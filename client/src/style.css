@@ -532,6 +532,21 @@ mark { background: rgb(154 140 255 / 0.26); color: var(--text-strong); border-ra
 .preview-body iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
 .preview-empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; color: var(--text-2); }
 .preview-empty.error { color: var(--danger); }
+.preview-table { padding: 0 0 24px; font-size: 13px; color: var(--text); }
+.preview-table table { border-collapse: collapse; min-width: 100%; }
+.preview-table th, .preview-table td { padding: 5px 10px; border: 1px solid var(--border); text-align: left; white-space: nowrap; max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
+.preview-table th { position: sticky; top: 0; background: var(--editor); color: var(--text-strong); font-weight: 600; }
+.preview-note { padding: 10px; color: var(--text-3); }
+
+/* File viewers (images, PDF, audio, video) in the editor area */
+.viewer { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; }
+.viewer img, .viewer video { max-width: 100%; max-height: calc(100% - 40px); object-fit: contain;
+  background: repeating-conic-gradient(rgb(128 128 128 / .15) 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
+.viewer audio { width: min(480px, 100%); }
+.viewer.pdf { padding: 0; gap: 0; }
+.viewer.pdf iframe { flex: 1; width: 100%; border: 0; }
+.viewer.pdf .viewer-info { padding: 6px; }
+.viewer-info { color: var(--text-3); font-size: 12px; }
 .preview-code { margin: 0; padding: 16px; font-family: var(--font-mono); font-size: 13px; color: var(--text); white-space: pre-wrap; }
 
 .md { padding: 16px 26px 48px; max-width: 900px; color: var(--text); line-height: 1.6; font-size: 14px; }
