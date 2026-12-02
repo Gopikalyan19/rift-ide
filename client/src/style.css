@@ -538,6 +538,42 @@ mark { background: rgb(154 140 255 / 0.26); color: var(--text-strong); border-ra
 .preview-table th { position: sticky; top: 0; background: var(--editor); color: var(--text-strong); font-weight: 600; }
 .preview-note { padding: 10px; color: var(--text-3); }
 
+/* Source Control (panels/git.js) */
+.git-top { padding: 4px 12px 10px 20px; display: grid; gap: 8px; }
+.git-branch { height: 28px; gap: 6px; color: var(--text-2); }
+.git-branch select { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: var(--text); font: inherit; }
+.git-branch option { background: var(--editor); color: var(--text); }
+.git-msg { width: 100%; resize: vertical; min-height: 52px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--border);
+  background: var(--editor); color: var(--text); font: inherit; outline: 0; }
+.git-msg:focus { border-color: var(--accent-line); }
+.git-head { display: flex; align-items: center; gap: 6px; padding: 6px 12px 4px 20px; font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
+.git-head .icon-btn { margin-left: auto; }
+.git-row { cursor: pointer; }
+.git-row .git-act { margin-left: auto; opacity: 0; }
+.git-row:hover .git-act, .git-row:focus-within .git-act { opacity: 1; }
+/* explorer: Git status of files and folders */
+.git-badge { margin-left: auto; width: 14px; text-align: center; font-size: 11px; font-weight: 600; flex-shrink: 0; }
+.tree-dirty + .git-badge { margin-left: 4px; }
+.git-dot { margin-left: auto; width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; margin-right: 4px; }
+.git-code { width: 14px; text-align: center; font-size: 12px; font-weight: 600; flex-shrink: 0; }
+.git-commit { display: flex; gap: 8px; padding: 3px 12px 3px 20px; font-size: 13px; color: var(--text); }
+.git-commit > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: none) { .git-row .git-act { opacity: 1; } }
+
+/* Diff tab */
+.diff { font-family: var(--font-mono); font-size: 13px; padding-bottom: 32px; }
+.diff-title { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 8px 16px;
+  background: var(--editor); border-bottom: 1px solid var(--border); font-family: var(--font-ui, inherit); color: var(--text-strong); }
+.dl { display: grid; grid-template-columns: 48px 48px 1fr; line-height: 1.55; }
+.dl > span { padding-right: 8px; text-align: right; color: var(--text-3); user-select: none; }
+.dl code { white-space: pre-wrap; word-break: break-all; padding-left: 8px; color: var(--text); }
+.dl.add { background: rgb(46 160 67 / .16); }
+.dl.del { background: rgb(248 81 73 / .16); }
+.dl.hunk { background: rgb(106 90 249 / .10); }
+.dl.hunk code { color: var(--text-3); }
+@media (max-width: 767px) { .dl { grid-template-columns: 30px 30px 1fr; font-size: 12px; } }
+
 /* File viewers (images, PDF, audio, video) in the editor area */
 .viewer { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; }
 .viewer img, .viewer video { max-width: 100%; max-height: calc(100% - 40px); object-fit: contain;

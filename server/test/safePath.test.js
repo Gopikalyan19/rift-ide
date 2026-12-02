@@ -10,7 +10,7 @@ test("allows paths inside the workspace", () => {
 });
 
 test("refuses escapes, absolute paths and the workspace itself", () => {
-  for (const bad of ["../x", "a/../../x", "..\\x",path.parse(ROOT).root + "Windows", "../workspace-evil/x", "", ".", undefined, "a\0b"]) {
+  for (const bad of ["../x", "a/../../x", "..\\x",path.parse(ROOT).root + "Windows", "../workspace-evil/x", "", ".", undefined, "a\0b", ".git/config", "sub/.GIT/hooks/pre-commit"]) {
     assert.throws(() => safePath(bad), `should refuse ${JSON.stringify(bad)}`);
   }
 });

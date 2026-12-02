@@ -5,6 +5,7 @@ import { icon, fileIcon } from "../icons.js";
 import { esc, showMenu, dirname, basename } from "../ui.js";
 import { openFile, createEntry, renameEntry, deleteEntry, closeTab, activate } from "../files.js";
 import { saveLayout } from "../layout.js";
+import { changeOf, folderChange } from "./git.js";
 
 const INDENT = 8;
 let root;
@@ -12,7 +13,7 @@ let suppressClick = false;
 
 export function initExplorer(el) {
   root = el;
-  for (const ev of ["tree", "active", "tabs", "workspace"]) on(ev, render);
+  for (const ev of ["tree", "active", "tabs", "workspace", "git"]) on(ev, render);
 
   root.addEventListener("click", (e) => {
     if (suppressClick) return (suppressClick = false);
@@ -105,22 +106,26 @@ function nodeHtml(node, depth) {
   if (node.type === "dir") {
     const open = state.expanded.has(node.path);
     const kids = open ? node.children.map((c) => nodeHtml(c, depth + 1)).join("") : "";
+    const dirColor = folderChange(node.path);
     return `
       <div class="tree-row" style="${pad}" data-path="${esc(node.path)}" data-type="dir" title="${esc(node.path)}">
         ${guides(depth)}
         <span class="chev${open ? " open" : ""}">${icon("ChevronRight", 16)}</span>
-        <span class="tree-name">${esc(node.name)}</span>
+        <span class="tree-name"${dirColor ? ` style="color:${dirColor}"` : ""}>${esc(node.name)}</span>
+        ${dirColor ? `<span class="git-dot" style="background:${dirColor}" title="Contains changes"></span>` : ""}
       </div>${kids}`;
   }
   const tab = state.tabs.find((t) => t.path === node.path);
   const active = node.path === state.active ? " is-active" : "";
+  const change = changeOf(node.path); // Git status (panels/git.js)
   return `
-    <div class="tree-row${active}" style="${pad}" data-path="${esc(node.path)}" data-type="file" title="${esc(node.path)}">
+    <div class="tree-row${active}" style="${pad}" data-path="${esc(node.path)}" data-type="file" title="${esc(node.path)}${change ? ` · ${change.label}` : ""}">
       ${guides(depth)}
       <span style="width:16px;flex-shrink:0"></span>
       ${fileIcon(node.path)}
-      <span class="tree-name">${esc(node.name)}</span>
+      <span class="tree-name"${change ? ` style="color:${change.color}"` : ""}>${esc(node.name)}</span>
       ${tab && isDirty(tab) ? `<span class="tree-dirty" title="Unsaved changes"></span>` : ""}
+      ${change ? `<span class="git-badge" style="color:${change.color}">${change.code}</span>` : ""}
     </div>`;
 }
 

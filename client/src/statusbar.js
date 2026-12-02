@@ -4,12 +4,13 @@ import { icon, languageName } from "./icons.js";
 import { esc } from "./ui.js";
 import { live } from "./liveServer.js";
 import { runState } from "./run.js";
+import { git } from "./panels/git.js";
 
 let root;
 
 export function initStatusbar(el) {
   root = el;
-  for (const ev of ["mode", "tabs", "active", "cursor", "settings", "problems", "workspace", "live", "run"]) on(ev, render);
+  for (const ev of ["mode", "tabs", "active", "cursor", "settings", "problems", "workspace", "live", "run", "git"]) on(ev, render);
   render();
 }
 
@@ -32,7 +33,7 @@ function render() {
 
   root.innerHTML = `
     ${remote()}
-    <button class="item" data-command="view.scm" title="Source Control (step 9)">${icon("GitBranch", 13)} main</button>
+    ${git.repo ? `<button class="item" data-command="view.scm" title="Source Control: ${git.files.length} change${git.files.length === 1 ? "" : "s"}">${icon("GitBranch", 13)} ${esc(git.branch ?? "")}${git.files.length ? "*" : ""}</button>` : ""}
     <button class="item" data-command="view.problems" title="Problems">
       ${icon("CircleX", 13)} ${errors} ${icon("Warning", 13)} ${warnings}
     </button>

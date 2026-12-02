@@ -5,7 +5,7 @@ import {
   ChevronRight, ChevronUp, ChevronsDownUp, CircleUser, CircleX, Clock, Code, Columns2, Command, Copy,
   Cpu, Ellipsis, Eraser, ExternalLink, Eye, File, FileCode, FilePlus, FileText, Files, Folder,
   FolderOpen, FolderPlus, GitBranch, Globe, Image, Infinity as InfinityIcon, Info, ListChecks,
-  Download, Lightbulb, Maximize2, Radio, Server, Menu, MessageSquare, Monitor, Moon, TextWrap, PanelBottom, PanelLeft, PanelRight, Palette, Pencil, Play, Redo2, RefreshCw,
+  Download, Lightbulb, Maximize2, Radio, Server, Menu, MessageSquare, Minus, Monitor, Moon, TextWrap, PanelBottom, PanelLeft, PanelRight, Palette, Pencil, Play, Plus, Redo2, RefreshCw,
   RotateCw, Save, Search, Send, Settings, Sparkles, SquarePen, Terminal, Trash,
   TriangleExclamationPoint, Undo2, X, Zap,
 } from "lucide";
@@ -15,7 +15,7 @@ const ICONS = {
   ChevronRight, ChevronUp, ChevronsDownUp, CircleUser, CircleX, Clock, Code, Columns2, Command, Copy,
   Cpu, Ellipsis, Eraser, ExternalLink, Eye, File, FileCode, FilePlus, FileText, Files, Folder,
   FolderOpen, FolderPlus, GitBranch, Globe, Image, Infinity: InfinityIcon, Info, ListChecks,
-  Download, Lightbulb, Maximize2, Radio, Server, Menu, MessageSquare, Monitor, Moon, TextWrap, PanelBottom, PanelLeft, PanelRight, Palette, Pencil, Play, Redo2, RefreshCw,
+  Download, Lightbulb, Maximize2, Radio, Server, Menu, MessageSquare, Minus, Monitor, Moon, TextWrap, PanelBottom, PanelLeft, PanelRight, Palette, Pencil, Play, Plus, Redo2, RefreshCw,
   RotateCw, Save, Search, Send, Settings, Sparkles, SquarePen, Terminal, Trash,
   Warning: TriangleExclamationPoint, Undo2, X, Zap,
 };

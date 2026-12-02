@@ -1,9 +1,10 @@
-// Side bar views that are placeholders until their build step: Source Control, Run and Debug, Extensions.
+// Side bar views: Source Control (panels/git.js), Run and Debug (placeholder until step 13), Extensions.
 // They look and read like VS Code's own welcome views, and say honestly when the feature arrives.
-import { state, on } from "../store.js";
+import { state } from "../store.js";
 import { icon } from "../icons.js";
 import { esc, toast } from "../ui.js";
 import { initExtensionsView } from "./extensions.js";
+import { initGit } from "./git.js";
 
 /** One consistent "coming soon" card, so unfinished views read as planned, not broken. */
 function soonCard({ ic, title, text, step, try: tryHtml = "" }) {
@@ -18,15 +19,15 @@ function soonCard({ ic, title, text, step, try: tryHtml = "" }) {
 }
 
 export function initViews({ scm, debug, extensions }) {
-  const renderScm = () => {
-    scm.innerHTML = soonCard({
-      ic: "GitBranch",
-      title: "Source Control",
-      text: "See what changed, compare versions, commit and switch branches, without the terminal.",
-      step: 9,
-      try: state.mode === "local" ? "" : "Until then, keep a backup with <a href=\"#\" data-command=\"file.downloadZip\">Download Workspace (.zip)</a>.",
-    });
-  };
+  // Source Control works with the backend; folders opened in the browser and the demo can't run git
+  initGit(scm, () => `
+    <div class="soon">
+      <div class="soon-icon">${icon("GitBranch", 22)}</div>
+      <div class="soon-title">Source Control</div>
+      <p>See what changed, compare versions, commit and switch branches. It works when Rift runs with its backend
+        (<code>start-dev.cmd</code>), because Git runs on your computer.</p>
+      ${state.mode === "local" ? "" : `<div class="soon-try">Meanwhile, keep a backup with <a href="#" data-command="file.downloadZip">Download Workspace (.zip)</a>.</div>`}
+    </div>`);
 
   debug.innerHTML = soonCard({
     ic: "Bug",
@@ -45,7 +46,4 @@ export function initViews({ scm, debug, extensions }) {
       if (e.target.closest("a[href='#']")) e.preventDefault();
     });
   }
-
-  renderScm();
-  on("mode", renderScm);
 }

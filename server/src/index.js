@@ -1,4 +1,4 @@
-// Rift backend: real files, terminal and Run for the Rift web app (build guide steps 1–7).
+// Rift backend: real files, terminal and Run for the Rift web app (build guide steps 1–9).
 import express from "express";
 import http from "node:http";
 import fs from "node:fs/promises";
@@ -8,6 +8,7 @@ import { safePath, toRel } from "./safePath.js";
 import { terminalWss, localOnly } from "./terminal.js";
 import * as run from "./run.js";
 import { eventsWss, watchWorkspace } from "./watcher.js";
+import { gitRouter } from "./git.js";
 
 const IGNORED = new Set(["node_modules", ".git", "dist"]);
 const TEXT = /\.(html?|css|m?js|cjs|jsx|tsx?|json|md|txt|py|svg|xml|ya?ml|toml|env|sh|sql|java|c|cpp|h|cs|go|rs|rb|php|vue|svelte)$/i;
@@ -93,6 +94,8 @@ app.get("/api/search", async (req, res) => {
   }
   res.json(results);
 });
+
+app.use("/api/git", gitRouter);
 
 app.get("/api/run/status", async (_req, res) => res.json(await run.status()));
 app.post("/api/run/start", localOnly, async (req, res) => res.json(await run.start(req.body?.command)));
