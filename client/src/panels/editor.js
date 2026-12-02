@@ -1,0 +1,161 @@
+// CodeMirror 6 editor. One EditorView; each tab keeps its own EditorState,
+// so undo history, cursor and scroll position survive switching tabs.
+import { EditorView, basicSetup } from "codemirror";
+import { EditorState, StateEffect, StateField, Compartment } from "@codemirror/state";
+import { Decoration } from "@codemirror/view";
+import { indentUnit } from "@codemirror/language";
+import { javascript } from "@codemirror/lang-javascript";
+import { html } from "@codemirror/lang-html";
+import { css } from "@codemirror/lang-css";
+import { json } from "@codemirror/lang-json";
+import { markdown } from "@codemirror/lang-markdown";
+import { python } from "@codemirror/lang-python";
+import { state, on, emit, activeTab } from "../store.js";
+import { updateContent } from "../files.js";
+import { extname } from "../ui.js";
+import { riftTheme } from "../editorTheme.js";
+import { initWelcome } from "./welcome.js";
+
+let view;
+let welcome;
+let currentPath = null;
+const states = new Map(); // path -> EditorState
+
+function languageFor(path) {
+  switch (extname(path)) {
+    case "js": case "mjs": case "cjs": return javascript();
+    case "jsx": return javascript({ jsx: true });
+    case "ts": return javascript({ typescript: true });
+    case "tsx": return javascript({ jsx: true, typescript: true });
+    case "html": case "htm": return html();
+    case "css": return css();
+    case "json": return json();
+    case "md": case "markdown": return markdown();
+    case "py": return python();
+    default: return [];
+  }
+}
+
+// briefly highlight a line after jumping to it (search results)
+const flash = StateEffect.define();
+const flashField = StateField.define({
+  create: () => Decoration.none,
+  update(deco, tr) {
+    deco = deco.map(tr.changes);
+    for (const e of tr.effects) {
+      if (e.is(flash)) deco = e.value === null ? Decoration.none : Decoration.set([Decoration.line({ class: "cm-reveal-line" }).range(e.value)]);
+    }
+    return deco;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+
+// word wrap can be switched on/off at runtime (View → Word Wrap, Alt+Z)
+const wrap = new Compartment();
+const wrapExt = () => (state.wordWrap ? EditorView.lineWrapping : []);
+
+function extensionsFor(path) {
+  return [
+    basicSetup,
+    riftTheme,
+    languageFor(path),
+    indentUnit.of("  "),
+    EditorState.tabSize.of(2),
+    wrap.of(wrapExt()),
+    flashField,
+    EditorView.contentAttributes.of({ autocapitalize: "off", autocorrect: "off", spellcheck: "false" }),
+    EditorView.updateListener.of((u) => {
+      if (u.docChanged) updateContent(path, u.state.doc.toString());
+      if (u.selectionSet || u.docChanged) reportCursor(u.state);
+    }),
+  ];
+}
+
+function reportCursor(s) {
+  const head = s.selection.main.head;
+  const line = s.doc.lineAt(head);
+  state.cursor = {
+    line: line.number,
+    col: head - line.from + 1,
+    selected: s.selection.ranges.reduce((n, r) => n + (r.to - r.from), 0),
+  };
+  emit("cursor");
+}
+
+export function initEditor(host) {
+  welcome = document.createElement("div");
+  welcome.className = "welcome";
+  host.appendChild(welcome);
+  initWelcome(welcome); // start page: ask the agent, start actions, recent files, templates
+
+  view = new EditorView({ parent: host, state: EditorState.create({ doc: "" }) });
+
+  // phone: show the key row while typing
+  view.contentDOM.addEventListener("focus", () => document.body.classList.add("typing"));
+  view.contentDOM.addEventListener("blur", () => setTimeout(() => {
+    if (!view.hasFocus) document.body.classList.remove("typing");
+  }, 120));
+
+  on("active", show);
+  on("closed", (path) => {
+    states.delete(path);
+    if (path === currentPath) currentPath = null;
+  });
+  on("renamed", ({ from, to }) => {
+    if (states.has(from)) {
+      const old = currentPath === from ? view.state : states.get(from);
+      states.set(to, EditorState.create({ doc: old.doc, selection: old.selection, extensions: extensionsFor(to) }));
+      states.delete(from);
+    }
+    if (currentPath === from) currentPath = null;
+  });
+  on("reveal", ({ path, line }) => path === currentPath && revealLine(line));
+  on("layout", () => view.requestMeasure());
+  on("settings", () => {
+    const effects = wrap.reconfigure(wrapExt());
+    if (currentPath) view.dispatch({ effects });
+    for (const [p, s] of states) if (p !== currentPath) states.set(p, s.update({ effects }).state);
+  });
+  on("resize", () => view.requestMeasure());
+
+  show();
+}
+
+function show() {
+  if (currentPath && states.has(currentPath)) states.set(currentPath, view.state);
+
+  const tab = activeTab();
+  welcome.style.display = tab ? "none" : "flex";
+  // CodeMirror's base theme sets `display: flex !important` on the editor, so a plain
+  // `style.display = "none"` is ignored. An inline !important wins.
+  if (tab) view.dom.style.removeProperty("display");
+  else view.dom.style.setProperty("display", "none", "important");
+  if (!tab) {
+    currentPath = null;
+    return;
+  }
+  if (tab.path === currentPath) return;
+
+  let s = states.get(tab.path);
+  if (!s) {
+    s = EditorState.create({ doc: tab.content, extensions: extensionsFor(tab.path) });
+    states.set(tab.path, s);
+  }
+  view.setState(s);
+  currentPath = tab.path;
+  reportCursor(s);
+}
+
+function revealLine(n) {
+  const doc = view.state.doc;
+  const line = doc.line(Math.max(1, Math.min(n, doc.lines)));
+  view.dispatch({
+    selection: { anchor: line.from },
+    effects: [EditorView.scrollIntoView(line.from, { y: "center" }), flash.of(line.from)],
+  });
+  view.focus();
+  setTimeout(() => view.dispatch({ effects: flash.of(null) }), 1200);
+}
+
+/** Used by the phone key row, commands and (later) plugins. */
+export const getView = () => (state.active ? view : null);

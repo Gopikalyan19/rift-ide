@@ -1,0 +1,175 @@
+<div align="center">
+
+<img src="client/public/favicon.svg" width="72" height="72" alt="Rift logo" />
+
+# Rift
+
+**A browser-based code editor, built from scratch.**
+VS Code–style workbench · works on your phone · live server · agent-ready · no subscriptions
+
+</div>
+
+---
+
+Rift is a personal IDE that runs in the browser. It's built to learn how real editors like VS Code,
+Cursor and Antigravity work inside, and to code comfortably from a laptop **or** a phone on the same Wi‑Fi.
+Everything is free and open source.
+
+> **Status:** the frontend works on its own (demo workspace, real folders on your device, live server).
+> The Node backend (terminal, Git, AI agent) is next. See the [roadmap](#roadmap).
+
+## Features
+
+**Workbench**
+- VS Code–style layout: menu bar, command center, activity bar, side bar, editor tabs, bottom panel, status bar
+- Resizable panels; tablet and small-laptop screens turn the side bars into drawers
+- Command palette (`Ctrl+Shift+P`) and quick open (`Ctrl+P`) with fuzzy search
+- Zen mode, word wrap toggle, back/forward navigation, breadcrumbs
+
+**Editor**
+- CodeMirror 6 with a custom theme, multi-tab editing, per-tab undo history
+- Syntax highlighting for HTML, CSS, JavaScript/TypeScript, JSON, Markdown and Python
+- Find and replace, go to line, multi-cursor (`Ctrl+D`), auto save
+- Problems panel (JSON syntax errors) and an Output log
+
+**Files and workspaces**
+- **Demo workspace:** sample files stored in the browser, so you can try Rift with no setup
+- **Open Folder:** edit a real folder on your computer in place (desktop Chrome / Edge)
+- **Open File, Import, Save As, Download**; recent files and folders on the start page
+- Explorer with Open Editors, create / rename / delete, long-press menus on touch screens
+- Search across all files
+
+**Preview and Live Server**
+- Side-by-side preview for HTML, Markdown, JSON and SVG
+- **Live Server extension:** serves the workspace at `/live/…` like a real web server
+  (links, images, `fetch()`, JS modules), with **live reload on every keystroke**
+
+**Start page and Agent**
+- Start page: ask the agent, recent files and folders, one-click templates (HTML page, landing page, note, script)
+- Agent panel in the style of Cursor / Antigravity: chat, `@` file context, Agent / Ask / Plan modes, model picker
+  *(UI ready; the model is connected in the backend phase)*
+
+**Mobile**
+- Phone layout with a bottom navigation bar, one panel at a time
+- An extra key row above the keyboard (`Tab`, brackets, arrows, undo…) while editing
+- Works on Android Chrome over your home Wi‑Fi
+
+## Getting started
+
+**Requirements:** [Node.js](https://nodejs.org) 22 or newer.
+
+```bash
+git clone https://github.com/Gopikalyan19/rift-ide.git
+cd rift-ide/client
+npm install
+npm run dev
+```
+
+Vite prints two addresses:
+
+```
+➜  Local:   http://localhost:5173/      ← open on this computer
+➜  Network: http://192.168.x.x:5173/    ← open on your phone (same Wi‑Fi)
+```
+
+**Windows shortcut:** double-click `client/start-dev.cmd`. It installs packages on the first run and starts the dev server.
+
+**Production build:** `npm run build` (output in `client/dist`), then `npm run preview` to try it.
+
+### Good to know
+
+| Feature | Works in |
+|---|---|
+| Editor, preview, demo workspace, import / download | Any modern browser, including phones |
+| **Open Folder** / **Open File** with saving back to disk | Desktop Chrome and Edge (File System Access API). Other browsers copy files into the browser workspace instead. |
+| **Live Server** | `localhost` or `https` only (a browser rule for service workers). Over `http://<lan-ip>` on a phone, the built-in preview is used. |
+
+## Keyboard shortcuts
+
+| Action | Shortcut | | Action | Shortcut |
+|---|---|---|---|---|
+| Command palette | `Ctrl+Shift+P` / `Ctrl+K` | | Toggle side bar | `Ctrl+B` |
+| Go to file | `Ctrl+P` | | Toggle panel | `Ctrl+J` |
+| Open file / folder | `Ctrl+O` / `Ctrl+Alt+O` | | Toggle preview | `Ctrl+Shift+V` |
+| New file | `Alt+N` | | Toggle agent | `Ctrl+Shift+A` |
+| Save / Save as / Save all | `Ctrl+S` / `Ctrl+Shift+S` / `Ctrl+Alt+S` | | Search in files | `Ctrl+Shift+F` |
+| Close editor | `Alt+W` | | Live Server | `Alt+L` |
+| Go to line | `Ctrl+G` | | Word wrap | `Alt+Z` |
+| Back / forward | `Alt+←` / `Alt+→` | | Zen mode | `Ctrl+Alt+Z` |
+
+## Tech stack
+
+| Layer | Choice |
+|---|---|
+| Build tool | [Vite](https://vite.dev) |
+| UI | Plain HTML + JavaScript modules, [Tailwind CSS v4](https://tailwindcss.com) for the base reset |
+| Editor | [CodeMirror 6](https://codemirror.net) |
+| Terminal | [xterm.js](https://xtermjs.org) (connects to the backend) |
+| Markdown | [marked](https://marked.js.org) + [DOMPurify](https://github.com/cure53/DOMPurify) |
+| Icons | [Lucide](https://lucide.dev) |
+| Fonts | [Sora](https://fonts.google.com/specimen/Sora) (UI) and [Martian Mono](https://fonts.google.com/specimen/Martian+Mono) (code), bundled for offline use |
+| Live Server | A service worker ([`client/public/sw.js`](client/public/sw.js)) |
+
+## Project structure
+
+```
+.
+├── client/                  # the Rift web app
+│   ├── index.html           # workbench layout
+│   ├── public/
+│   │   ├── favicon.svg      # Rift logo
+│   │   └── sw.js            # Live Server (service worker)
+│   ├── src/
+│   │   ├── main.js          # startup + all commands and shortcuts
+│   │   ├── store.js         # app state + event bus
+│   │   ├── api.js           # one file API for demo / local folder / backend
+│   │   ├── demoFs.js        # browser-storage workspace
+│   │   ├── localFs.js       # real folders (File System Access API)
+│   │   ├── workspace.js     # open file/folder, import, save as, download
+│   │   ├── liveServer.js    # Live Server extension
+│   │   ├── layout.js        # panels, drawers, resizing, phone layout
+│   │   ├── commands.js      # command registry + keyboard shortcuts
+│   │   ├── menubar.js       # File / Edit / View … menus
+│   │   ├── palette.js       # command palette + quick open
+│   │   ├── editorTheme.js   # editor colours
+│   │   ├── brand.js         # name, logo, tagline
+│   │   ├── style.css        # design tokens + all styles
+│   │   └── panels/          # explorer, editor, tabs, preview, terminal,
+│   │                        # search, output, agent, start page, views
+│   └── start-dev.cmd        # Windows: double-click to run
+└── docs/                    # planning docs and the step-by-step build guide
+```
+
+## Roadmap
+
+| | Milestone | What it adds |
+|---|---|---|
+| ✅ | Frontend workbench | Editor, explorer, tabs, preview, search, palette, menus, mobile layout |
+| ✅ | Real files | Open Folder / File, import, save as, recent folders |
+| ✅ | Live Server | Real web server for the workspace with live reload |
+| ⬜ | Backend: file API | Node + Express server for files on the laptop (build guide step 2) |
+| ⬜ | Terminal | Real bash shell in the Panel via node-pty (step 4) |
+| ⬜ | Run and watch | Run/stop dev servers, auto-refresh on disk changes (steps 5–7) |
+| ⬜ | Git | Changes, diffs, commits, branches (step 9) |
+| ⬜ | AI agent | Free local models via Ollama or free cloud tiers, diff review and undo (steps 10–11) |
+| ⬜ | Language servers and debugger | Autocomplete, errors, breakpoints (steps 12–13) |
+| ⬜ | Phone access and plugins | Login token, HTTPS via Tailscale, PWA, plugin system (steps 14–15) |
+
+## Documentation
+
+The [`docs/`](docs) folder has the full plan and a step-by-step build guide. It was written while the project
+was still called *MyIDE*, so you'll see that name in it.
+
+| Document | |
+|---|---|
+| [Vision and scope](docs/01-vision-and-scope.md) | Goals, features, constraints |
+| [Architecture](docs/02-architecture.md) | How the client and backend fit together |
+| [Tech stack](docs/03-tech-stack.md) | Tools and why they were chosen |
+| [Environment setup](docs/04-environment-setup.md) | WSL, Node, Ollama, phone access |
+| [Build guide](docs/05-build-guide.md) | Steps 0–15 with code |
+| [API reference](docs/06-api-reference.md) | Backend endpoints and WebSocket messages |
+| [Security](docs/07-security.md) | Keeping a server that runs commands safe |
+| [Development process](docs/08-development-process.md) | Workflow, milestones, testing |
+| [Troubleshooting](docs/09-troubleshooting-and-glossary.md) | Common errors, glossary |
+
+A PDF version of the docs is also included: [`MyIDE-Documentation.pdf`](MyIDE-Documentation.pdf). 

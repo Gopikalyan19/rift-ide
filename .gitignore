@@ -1,0 +1,17 @@
+# dependencies and build output
+node_modules/
+dist/
+
+# environment files (API keys, tokens)
+.env
+.env.*
+!.env.example
+
+# logs and OS / editor files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/

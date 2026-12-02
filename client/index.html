@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- resizes-content: on Android the layout shrinks above the keyboard, so the key row sits on top of it -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#0d0d12" />
+    <meta name="description" content="Rift: a browser IDE. Break through." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Rift</title>
+  </head>
+  <body>
+    <!-- boot screen: the two slashes draw themselves in, one after the other, while the workbench loads -->
+    <div id="boot" aria-hidden="true">
+      <div class="boot-mark">
+        <svg class="rift-mark opening" width="60" height="60" viewBox="0 0 32 32">
+          <defs>
+            <linearGradient id="bootg" x1="4" y1="4" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#8b6dff"/><stop offset="1" stop-color="#2fd3f0"/>
+            </linearGradient>
+          </defs>
+          <path class="slash-a" d="M7.5 26.5 L14.5 5.5" stroke="url(#bootg)" stroke-width="5.2" stroke-linecap="round"/>
+          <path class="slash-b" d="M17.5 26.5 L24.5 5.5" stroke="url(#bootg)" stroke-width="5.2" stroke-linecap="round" opacity=".55"/>
+        </svg>
+      </div>
+      <div class="boot-word">Rift</div>
+    </div>
+
+    <button id="zen-exit" class="zen-exit" data-command="view.zen">Exit Zen <kbd>Esc</kbd></button>
+
+    <div id="app">
+      <!-- ═════════ Title bar: logo · menus · command center · layout controls ═════════ -->
+      <header class="titlebar">
+        <div class="tb-left">
+          <span id="brand" class="brand" title="Rift"></span>
+          <nav id="menubar" class="menubar desk" aria-label="Main menu"></nav>
+          <button id="menu-compact" class="icon-btn xs menu-compact desk" title="Application Menu" data-icon="Menu" data-size="16"></button>
+          <span id="mobile-title" class="mobile-title phone"></span>
+        </div>
+
+        <div class="tb-center desk">
+          <button class="icon-btn xs" data-command="nav.back" title="Go back (Alt+←)" data-icon="ArrowLeft" data-size="15"></button>
+          <button class="icon-btn xs" data-command="nav.forward" title="Go forward (Alt+→)" data-icon="ArrowRight" data-size="15"></button>
+          <button class="command-center" data-command="palette.files" title="Search files (Ctrl+P) · Commands (Ctrl+K)">
+            <span data-icon="Search" data-size="14"></span><span id="cc-label">workspace</span>
+          </button>
+        </div>
+
+        <div class="tb-right">
+          <button id="btn-save" class="icon-btn save-btn" title="Save (Ctrl+S)" data-command="file.save" data-icon="Save"></button>
+          <button class="icon-btn phone" title="Search" data-command="palette.files" data-icon="Search"></button>
+          <button class="icon-btn xs desk" data-toggle="sidebar" title="Toggle Primary Side Bar (Ctrl+B)" data-icon="PanelLeft"></button>
+          <button class="icon-btn xs desk" data-toggle="terminal" title="Toggle Panel (Ctrl+J)" data-icon="PanelBottom"></button>
+          <button class="icon-btn xs desk" data-toggle="ai" title="Toggle Agent (Ctrl+Shift+A)" data-icon="PanelRight"></button>
+          <button class="icon-btn xs desk" data-command="view.zen" title="Zen Mode (Ctrl+Alt+Z)" data-icon="Maximize2" data-size="14"></button>
+        </div>
+      </header>
+
+      <!-- ═════════ Workbench ═════════ -->
+      <div class="workbench">
+        <!-- Activity bar -->
+        <nav class="activitybar" aria-label="Views">
+          <div class="ab-group">
+            <button data-activity="files" title="Explorer (Ctrl+Shift+E)" data-icon="Files" data-size="22"></button>
+            <button data-activity="search" title="Search (Ctrl+Shift+F)" data-icon="Search" data-size="22"></button>
+            <button data-activity="scm" title="Source Control" data-icon="GitBranch" data-size="22"></button>
+            <button data-activity="debug" title="Run and Debug" data-icon="Bug" data-size="22"></button>
+            <button data-activity="extensions" title="Extensions" data-icon="Blocks" data-size="22"></button>
+          </div>
+          <div class="ab-group ab-bottom desk">
+            <button data-command="menu.account" title="Accounts" data-icon="CircleUser" data-size="22"></button>
+            <button data-command="menu.manage" title="Manage" data-icon="Settings" data-size="22"></button>
+          </div>
+        </nav>
+
+        <!-- Primary side bar -->
+        <aside data-panel="files" class="panel sidebar">
+          <div class="sidebar-head">
+            <span id="sidebar-title" class="sidebar-title">Explorer</span>
+            <div class="head-actions" data-view-actions="files">
+              <button class="icon-btn xs" data-command="file.openFolder" title="Open Folder… (Ctrl+Alt+O)" data-icon="FolderOpen" data-size="15"></button>
+              <button class="icon-btn xs" data-command="file.new" title="New File… (Alt+N)" data-icon="FilePlus" data-size="15"></button>
+              <button class="icon-btn xs" data-command="file.newFolder" title="New Folder…" data-icon="FolderPlus" data-size="15"></button>
+              <button class="icon-btn xs" data-command="explorer.refresh" title="Refresh Explorer" data-icon="RefreshCw" data-size="15"></button>
+              <button class="icon-btn xs" data-command="explorer.collapse" title="Collapse Folders" data-icon="ChevronsDownUp" data-size="15"></button>
+            </div>
+          </div>
+          <div id="explorer" class="sidebar-view" data-view="files"></div>
+          <div id="search" class="sidebar-view" data-view="search"></div>
+          <div id="scm" class="sidebar-view" data-view="scm"></div>
+          <div id="debug" class="sidebar-view" data-view="debug"></div>
+          <div id="extensions" class="sidebar-view" data-view="extensions"></div>
+        </aside>
+        <div class="resizer col" data-resize="sidebar" data-for="files"></div>
+
+        <!-- Editor area + bottom panel -->
+        <div class="pgroup center">
+          <div class="pgroup center-top">
+            <section data-panel="editor" class="panel editor-group">
+              <div class="tabs-row">
+                <div id="tabs" class="tabs"></div>
+                <div class="editor-actions">
+                  <button class="icon-btn xs" data-command="view.preview" title="Open Preview to the Side (Ctrl+Shift+V)" data-icon="Columns2" data-size="15"></button>
+                  <button class="icon-btn xs" data-command="menu.editor" title="More Actions…" data-icon="Ellipsis" data-size="15"></button>
+                </div>
+              </div>
+              <div id="breadcrumbs" class="breadcrumbs"></div>
+              <div id="editor" class="editor-host"></div>
+            </section>
+
+            <div class="resizer col" data-resize="preview" data-for="preview"></div>
+            <section data-panel="preview" class="panel editor-group preview-group">
+              <div class="tabs-row">
+                <div class="tabs">
+                  <div class="tab is-active static"><span data-icon="Eye" data-size="14"></span><span class="tab-name">Preview</span><span id="preview-file" class="tab-desc"></span></div>
+                </div>
+                <div class="editor-actions">
+                  <button class="icon-btn xs" data-command="preview.reload" title="Reload Preview" data-icon="RotateCw" data-size="15"></button>
+                  <button class="icon-btn xs" data-command="preview.external" title="Open in Browser" data-icon="ExternalLink" data-size="15"></button>
+                  <button class="icon-btn xs desk" data-toggle="preview" title="Close Preview" data-icon="X" data-size="15"></button>
+                </div>
+              </div>
+              <div id="preview" class="preview-body"></div>
+            </section>
+          </div>
+
+          <div class="resizer row" data-resize="terminal" data-for="terminal"></div>
+          <section data-panel="terminal" class="panel bottom-panel">
+            <div class="panel-tabs">
+              <button data-panel-tab="problems">Problems<span id="problems-badge" class="badge"></span></button>
+              <button data-panel-tab="output">Output</button>
+              <button data-panel-tab="terminal">Terminal</button>
+              <div class="head-actions">
+                <button class="icon-btn xs" data-command="panel.clear" title="Clear" data-icon="Eraser" data-size="15"></button>
+                <button id="btn-max" class="icon-btn xs desk" data-command="panel.maximize" title="Maximize Panel Size" data-icon="ChevronUp" data-size="16"></button>
+                <button class="icon-btn xs desk" data-toggle="terminal" title="Hide Panel (Ctrl+J)" data-icon="X" data-size="15"></button>
+              </div>
+            </div>
+            <div class="panel-views">
+              <div id="problems" class="panel-view" data-ptab="problems"></div>
+              <div id="output" class="panel-view" data-ptab="output"></div>
+              <div id="terminal" class="panel-view terminal-host" data-ptab="terminal"></div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Secondary side bar: Agent -->
+        <div class="resizer col" data-resize="ai" data-for="ai"></div>
+        <aside data-panel="ai" class="panel agent">
+          <div id="ai" class="ai"></div>
+        </aside>
+      </div>
+
+      <!-- ═════════ Status bar ═════════ -->
+      <footer id="statusbar" class="statusbar"></footer>
+
+      <!-- ═════════ Phone: key row + bottom nav ═════════ -->
+      <div id="keyrow" class="keyrow"></div>
+      <nav id="bottom-nav" class="bottom-nav">
+        <button data-nav="files"><span class="nav-pill" data-icon="Files" data-size="20"></span><span>Explorer</span></button>
+        <button data-nav="editor"><span class="nav-pill" data-icon="Code" data-size="20"></span><span>Code</span></button>
+        <button data-nav="preview"><span class="nav-pill" data-icon="Eye" data-size="20"></span><span>Preview</span></button>
+        <button data-nav="terminal"><span class="nav-pill" data-icon="Terminal" data-size="20"></span><span>Panel</span></button>
+        <button data-nav="ai"><span class="nav-pill" data-icon="Sparkles" data-size="20"></span><span>Agent</span></button>
+      </nav>
+    </div>
+
+    <div id="menu" class="menu" hidden></div>
+    <div id="toast" class="toast"></div>
+    <div id="overlay-root"></div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
