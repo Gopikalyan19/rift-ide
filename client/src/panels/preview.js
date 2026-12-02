@@ -7,6 +7,7 @@ import { icon } from "../icons.js";
 import { esc, extname, dirname, joinPath, basename, toast } from "../ui.js";
 import { isLive, liveUrl, goLive } from "../liveServer.js";
 import { isEnabled } from "../extensions.js";
+import { appUrl, runState } from "../run.js";
 
 let root;
 let timer;
@@ -21,6 +22,8 @@ export function initPreview(el) {
   on("live", schedule);
   on("extensions", schedule); // switch between Live Server and the built-in renderer
   on("content", (path) => path === state.active && schedule());
+  on("run", schedule);
+  on("saved", () => appUrl() && setTimeout(() => render(true), 300)); // give the app's server a moment to see the change
 }
 
 function schedule() {
@@ -31,6 +34,7 @@ function schedule() {
 export const reloadPreview = () => render(true);
 
 export function openExternal() {
+  if (appUrl()) return window.open(appUrl(), "_blank", "noopener");
   const tab = activeTab();
   if (!tab) return;
   if (isLive() && !tab.external && /^html?$/.test(extname(tab.path))) return goLive();
@@ -48,6 +52,18 @@ async function render(force = false) {
   const tab = activeTab();
   document.getElementById("preview-file").textContent = tab ? `· ${basename(tab.path)}` : "";
   lastHtml = null;
+
+  const app = appUrl();
+  if (app) {
+    // an app started with Run takes over the Preview until it stops
+    document.getElementById("preview-file").textContent = `· app :${runState.port}`;
+    const old = root.querySelector("iframe[data-app]");
+    if (old?.dataset.app === app) return force && (old.src = app);
+    const frame = document.createElement("iframe");
+    frame.dataset.app = frame.src = app;
+    frame.title = "Preview (running app)";
+    return root.replaceChildren(frame);
+  }
 
   if (!tab || tab.virtual) return empty("Eye", "Nothing to preview", "Open an HTML or Markdown file.");
   const ext = extname(tab.path);

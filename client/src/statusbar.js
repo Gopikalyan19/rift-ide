@@ -3,12 +3,13 @@ import { state, on, activeTab, isDirty } from "./store.js";
 import { icon, languageName } from "./icons.js";
 import { esc } from "./ui.js";
 import { live } from "./liveServer.js";
+import { runState } from "./run.js";
 
 let root;
 
 export function initStatusbar(el) {
   root = el;
-  for (const ev of ["mode", "tabs", "active", "cursor", "settings", "problems", "workspace", "live"]) on(ev, render);
+  for (const ev of ["mode", "tabs", "active", "cursor", "settings", "problems", "workspace", "live", "run"]) on(ev, render);
   render();
 }
 
@@ -36,6 +37,11 @@ function render() {
       ${icon("CircleX", 13)} ${errors} ${icon("Warning", 13)} ${warnings}
     </button>
     ${unsaved ? `<button class="item" data-command="file.saveAll" title="Save All">${icon("Save", 13)} ${unsaved} unsaved</button>` : ""}
+    ${state.mode === "server"
+      ? runState.running
+        ? `<button class="item live-on" data-command="run.stop" title="Stop ${esc(runState.command)} (Shift+F5)">${icon("X", 13)} Stop${runState.port ? ` :${runState.port}` : ""}</button>`
+        : `<button class="item" data-command="run.start" title="Run your app (Ctrl+F5)">${icon("Play", 13)} Run</button>`
+      : ""}
     <span class="spacer"></span>
     ${tab && !tab.virtual ? `
       <button class="item" data-command="go.line" title="Go to Line">Ln ${line}, Col ${col}${selected ? ` (${selected} selected)` : ""}</button>

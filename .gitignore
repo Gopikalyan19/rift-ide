@@ -15,3 +15,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# your projects (Rift backend workspace)
+workspace/

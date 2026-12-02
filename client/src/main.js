@@ -29,6 +29,7 @@ import { initPreview, reloadPreview, openExternal } from "./panels/preview.js";
 import { initTerminal, clearTerminal } from "./panels/terminal.js";
 import { initOutput, clearOutput } from "./panels/output.js";
 import { initAI } from "./panels/ai.js";
+import { initRun, startRun, stopRun, runState, appUrl } from "./run.js";
 import { toast, showMenu, extname } from "./ui.js";
 import { logo, NAME, TAGLINE, VERSION } from "./brand.js";
 import {
@@ -130,12 +131,14 @@ function registerCommands() {
       id: "run.start", title: "Run Without Debugging", icon: "Play", keys: "Ctrl+F5",
       run: () => {
         const tab = activeTab();
-        if (tab && /^(html?|md|svg|json)$/.test(extname(tab.path))) return showPanel("preview");
-        toast("Running scripts needs the backend (build guide, step 5). HTML and Markdown open in the Preview.");
+        if (state.mode !== "server" && tab && /^(html?|md|svg|json)$/.test(extname(tab.path))) return showPanel("preview");
+        if (runState.running) return toast("Already running. Stop it first (Shift+F5).");
+        startRun(setPanelTab);
       },
     },
     { id: "run.debug", title: "Start Debugging", icon: "Bug", keys: "F5", run: () => toast("The debugger arrives in step 13 of the build guide.") },
-    { id: "run.stop", title: "Stop", icon: "X", when: () => false, disabledHint: "Nothing is running", run: () => {} },
+    { id: "run.stop", title: "Stop", icon: "X", keys: "Shift+F5", when: () => runState.running, disabledHint: "Nothing is running", run: () => stopRun() },
+    { id: "run.open", title: "Open Running App in Browser", icon: "ExternalLink", when: () => !!appUrl(), hideWhenDisabled: true, run: () => window.open(appUrl(), "_blank", "noopener") },
     { id: "terminal.new", title: "New Terminal", icon: "Terminal", keys: "Ctrl+Shift+`", run: () => setPanelTab("terminal") },
     { id: "terminal.clear", title: "Clear Terminal", icon: "Eraser", run: () => clearTerminal() },
 
@@ -243,6 +246,7 @@ async function start() {
   initTerminal($("#terminal"));
   initOutput($("#output"), $("#problems"));
   initAI($("#ai"));
+  initRun();
   initStatusbar($("#statusbar"));
   initKeyrow($("#keyrow"));
 

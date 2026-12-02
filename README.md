@@ -72,7 +72,9 @@ Vite prints two addresses:
 ➜  Network: http://192.168.x.x:5173/    ← open on your phone (same Wi‑Fi)
 ```
 
-**Windows shortcut:** double-click `client/start-dev.cmd`. It installs packages on the first run and starts the dev server.
+**Windows shortcut:** double-click `client/start-dev.cmd`. It starts the frontend and the backend (`server/`, in its own window), installing packages on the first run.
+
+**Backend only:** `cd server && npm install && npm run dev` runs on `http://localhost:4000`. Rift edits real files in the `workspace/` folder (change it with the `WORKSPACE` environment variable); the status bar shows **Server** when it is connected. `npm test` checks the path-safety rules.
 
 **Production build:** `npm run build` (output in `client/dist`), then `npm run preview` to try it.
 
@@ -147,9 +149,9 @@ Vite prints two addresses:
 | ✅ | Frontend workbench | Editor, explorer, tabs, preview, search, palette, menus, mobile layout |
 | ✅ | Real files | Open Folder / File, import, save as, recent folders |
 | ✅ | Live Server | Real web server for the workspace with live reload |
-| ⬜ | Backend: file API | Node + Express server for files on the laptop (build guide step 2) |
-| ⬜ | Terminal | Real bash shell in the Panel via node-pty (step 4) |
-| ⬜ | Run and watch | Run/stop dev servers, auto-refresh on disk changes (steps 5–7) |
+| ✅ | Backend: file API | Node + Express server for real files in `workspace/` (build guide steps 1–2) |
+| ✅ | Terminal | Real shell (PowerShell / bash) in the Panel via node-pty; this computer only until login (step 4) |
+| 🟡 | Run and watch | ✅ Run/Stop dev servers with output and app preview (step 5) · ⬜ file viewers, auto-refresh on disk changes (steps 6–7) |
 | ⬜ | Git | Changes, diffs, commits, branches (step 9) |
 | ⬜ | AI agent | Free local models via Ollama or free cloud tiers, diff review and undo (steps 10–11) |
 | ⬜ | Language servers and debugger | Autocomplete, errors, breakpoints (steps 12–13) |

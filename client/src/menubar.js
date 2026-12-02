@@ -10,7 +10,7 @@ const MENUS = {
   Selection: ["edit.selectAll", "edit.selectLine", "edit.selectNext"],
   View: ["palette.commands", "-", "view.explorer", "view.search", "view.scm", "view.debug", "view.extensions", "-", "view.terminal", "view.output", "view.problems", "-", "view.preview", "view.ai", "view.sidebar", "panel.maximize", "-", "view.wordWrap", "view.zen", "-", "view.toggleTheme", "settings.open"],
   Go: ["nav.back", "nav.forward", "-", "palette.files", "go.line"],
-  Run: ["live.start", "live.stop", "-", "run.start", "run.debug", "-", "run.stop"],
+  Run: ["live.start", "live.stop", "-", "run.start", "run.debug", "-", "run.stop", "run.open"],
   Terminal: ["terminal.new", "terminal.clear"],
   Help: ["palette.commands", "help.shortcuts", "-", "help.about"],
 };

@@ -1,0 +1,116 @@
+// Rift backend: real files, terminal and Run for the Rift web app (build guide steps 1–5).
+import express from "express";
+import http from "node:http";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { PORT, HOST, ROOT } from "./config.js";
+import { safePath, toRel } from "./safePath.js";
+import { terminalWss, localOnly } from "./terminal.js";
+import * as run from "./run.js";
+
+const IGNORED = new Set(["node_modules", ".git", "dist"]);
+const TEXT = /\.(html?|css|m?js|cjs|jsx|tsx?|json|md|txt|py|svg|xml|ya?ml|toml|env|sh|sql|java|c|cpp|h|cs|go|rs|rb|php|vue|svelte)$/i;
+
+async function tree(dir) {
+  const nodes = [];
+  for (const e of await fs.readdir(dir, { withFileTypes: true })) {
+    if (IGNORED.has(e.name)) continue;
+    const abs = path.join(dir, e.name);
+    nodes.push(e.isDirectory()
+      ? { name: e.name, path: toRel(abs), type: "dir", children: await tree(abs) }
+      : { name: e.name, path: toRel(abs), type: "file" });
+  }
+  return nodes.sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === "dir" ? -1 : 1));
+}
+
+const files = (nodes) => nodes.flatMap((n) => (n.type === "dir" ? files(n.children) : [n.path]));
+const exists = (p) => fs.access(p).then(() => true, () => false);
+const conflict = (p) => Object.assign(new Error(`${p} already exists`), { status: 409 });
+
+const app = express();
+
+// Preview proxy: /preview/<port>/… → the app started with Run. Mounted before express.json so POST bodies pass through.
+// Only the port the running app announced, so this can't reach other services on this computer.
+app.use("/preview/:port", (req, res) => {
+  const port = Number(req.params.port);
+  if (port !== run.runPort()) return res.status(502).send(`Nothing started with Run is on port ${port}. Press Run first.`);
+  const upstream = http.request(
+    { host: "localhost", port, path: req.url, method: req.method, headers: { ...req.headers, host: `localhost:${port}` } },
+    (up) => { res.writeHead(up.statusCode ?? 502, up.headers); up.pipe(res); });
+  upstream.on("error", () => !res.headersSent && res.status(502).send(`Port ${port} isn't answering yet. Reload in a moment.`));
+  req.pipe(upstream);
+});
+
+app.use(express.json({ limit: "10mb" }));
+
+app.get("/api/info", (_req, res) => res.json({ name: "rift-server", version: "0.1.0", root: ROOT }));
+
+app.get("/api/fs/tree", async (_req, res) => res.json(await tree(ROOT)));
+
+app.get("/api/fs/file", async (req, res) =>
+  res.json({ path: req.query.path, content: await fs.readFile(safePath(req.query.path), "utf8") }));
+
+app.get("/api/fs/raw", (req, res, next) => res.sendFile(safePath(req.query.path), { dotfiles: "allow" }, (e) => e && next(e)));
+
+app.put("/api/fs/file", async (req, res) => {
+  const p = safePath(req.body?.path);
+  await fs.mkdir(path.dirname(p), { recursive: true });
+  await fs.writeFile(p, String(req.body.content ?? ""), "utf8");
+  res.json({ ok: true });
+});
+
+app.post("/api/fs/create", async (req, res) => {
+  const p = safePath(req.body?.path);
+  if (await exists(p)) throw conflict(req.body.path);
+  await fs.mkdir(req.body.type === "dir" ? p : path.dirname(p), { recursive: true });
+  if (req.body.type !== "dir") await fs.writeFile(p, "", { flag: "wx" });
+  res.json({ ok: true });
+});
+
+app.post("/api/fs/rename", async (req, res) => {
+  const from = safePath(req.body?.from);
+  const to = safePath(req.body?.to);
+  if (await exists(to)) throw conflict(req.body.to);
+  await fs.mkdir(path.dirname(to), { recursive: true });
+  await fs.rename(from, to);
+  res.json({ ok: true });
+});
+
+app.delete("/api/fs/file", async (req, res) => {
+  await fs.rm(safePath(req.query.path), { recursive: true });
+  res.json({ ok: true });
+});
+
+app.get("/api/search", async (req, res) => {
+  const q = String(req.query.q ?? "").toLowerCase();
+  const results = [];
+  // shortcut: plain Node search reads every text file; switch to ripgrep (build guide step 8) for big projects
+  for (const rel of q ? files(await tree(ROOT)) : []) {
+    if (!TEXT.test(rel)) continue;
+    const lines = (await fs.readFile(path.join(ROOT, rel), "utf8").catch(() => "")).split("\n");
+    lines.forEach((text, i) => results.length < 300 && text.toLowerCase().includes(q) && results.push({ path: rel, line: i + 1, text }));
+  }
+  res.json(results);
+});
+
+app.get("/api/run/status", async (_req, res) => res.json(await run.status()));
+app.post("/api/run/start", localOnly, async (req, res) => res.json(await run.start(req.body?.command)));
+app.post("/api/run/stop", localOnly, (_req, res) => (run.stop(), res.json({ ok: true })));
+
+// errors → { error } with a sensible status; never leak stack traces
+app.use((err, _req, res, _next) => {
+  const status = err.status ?? { ENOENT: 404, EEXIST: 409, ENOTEMPTY: 409, EISDIR: 400, ENOTDIR: 400, EPERM: 403, EACCES: 403, EBUSY: 409 }[err.code] ?? 500;
+  const message = err.status ? err.message : { 404: "Not found", 409: "Already exists or in use", 403: "Permission denied" }[status] ?? (status === 400 ? "Bad request" : "Server error");
+  if (status === 500) console.error(err);
+  res.status(status).json({ error: message });
+});
+
+await fs.mkdir(ROOT, { recursive: true });
+const server = http.createServer(app);
+const sockets = { "/ws/terminal": terminalWss, "/ws/run": run.runWss };
+server.on("upgrade", (req, socket, head) => {
+  const wss = sockets[new URL(req.url, "http://x").pathname];
+  if (!wss) return socket.destroy();
+  wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
+});
+server.listen(PORT, HOST, () => console.log(`Rift server on http://${HOST}:${PORT}\nWorkspace: ${ROOT}`));

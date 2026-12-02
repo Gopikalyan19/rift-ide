@@ -11,6 +11,9 @@ if not exist node_modules (
   call npm.cmd install || goto :error
 )
 
+rem The backend (real files on this computer) runs in its own window
+start "Rift backend" /d "%~dp0..\server" cmd /k "npm.cmd install --no-audit --no-fund && npm.cmd run dev"
+
 echo.
 echo  Laptop: http://localhost:5173
 echo  Phone : use the "Network" address shown below (same Wi-Fi)

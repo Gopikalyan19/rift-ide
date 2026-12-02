@@ -1,4 +1,4 @@
-// xterm.js terminal. With the backend running it connects to /ws/terminal (a real bash);
+// xterm.js terminal. With the backend running it connects to /ws/terminal (a real shell);
 // in demo mode it explains that a backend is needed.
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
