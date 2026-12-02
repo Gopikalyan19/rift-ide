@@ -1,4 +1,4 @@
-// Rift backend: real files, terminal and Run for the Rift web app (build guide steps 1–9).
+// Rift backend: real files, terminal and Run for the Rift web app (build guide steps 1–10).
 import express from "express";
 import http from "node:http";
 import fs from "node:fs/promises";
@@ -9,6 +9,7 @@ import { terminalWss, localOnly } from "./terminal.js";
 import * as run from "./run.js";
 import { eventsWss, watchWorkspace } from "./watcher.js";
 import { gitRouter } from "./git.js";
+import { agentWss, listModels } from "./ai.js";
 
 const IGNORED = new Set(["node_modules", ".git", "dist"]);
 const TEXT = /\.(html?|css|m?js|cjs|jsx|tsx?|json|md|txt|py|svg|xml|ya?ml|toml|env|sh|sql|java|c|cpp|h|cs|go|rs|rb|php|vue|svelte)$/i;
@@ -96,6 +97,7 @@ app.get("/api/search", async (req, res) => {
 });
 
 app.use("/api/git", gitRouter);
+app.get("/api/ai/models", async (_req, res) => res.json(await listModels()));
 
 app.get("/api/run/status", async (_req, res) => res.json(await run.status()));
 app.post("/api/run/start", localOnly, async (req, res) => res.json(await run.start(req.body?.command)));
@@ -112,7 +114,7 @@ app.use((err, _req, res, _next) => {
 await fs.mkdir(ROOT, { recursive: true });
 const server = http.createServer(app);
 watchWorkspace();
-const sockets = { "/ws/terminal": terminalWss, "/ws/run": run.runWss, "/ws/events": eventsWss };
+const sockets = { "/ws/terminal": terminalWss, "/ws/run": run.runWss, "/ws/events": eventsWss, "/ws/agent": agentWss };
 server.on("upgrade", (req, socket, head) => {
   const wss = sockets[new URL(req.url, "http://x").pathname];
   if (!wss) return socket.destroy();

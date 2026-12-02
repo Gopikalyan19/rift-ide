@@ -16,7 +16,7 @@ Cursor and Antigravity work inside, and to code comfortably from a laptop **or**
 Everything is free and open source.
 
 > **Status:** the frontend works on its own (demo workspace, real folders on your device, live server).
-> The Node backend (terminal, Git, AI agent) is next. See the [roadmap](#roadmap).
+> The Node backend works too: real files, terminal, Run, Git and AI chat. Next is the agent that edits files. See the [roadmap](#roadmap).
 
 ## Features
 
@@ -74,7 +74,9 @@ Vite prints two addresses:
 
 **Windows shortcut:** double-click `client/start-dev.cmd`. It starts the frontend and the backend (`server/`, in its own window), installing packages on the first run.
 
-**Backend only:** `cd server && npm install && npm run dev` runs on `http://localhost:4000`. Rift edits real files in the `workspace/` folder (change it with the `WORKSPACE` environment variable); the status bar shows **Server** when it is connected. `npm test` checks the path-safety rules.
+**Backend only:** `cd server && npm install && npm run dev` runs on `http://localhost:4000`. Rift edits real files in the `workspace/` folder (change it with the `WORKSPACE` environment variable); the status bar shows **Server** when it is connected. `npm test` runs the server tests.
+
+**AI models:** copy `server/.env.example` to `server/.env` and add a free key (Gemini, Groq or OpenRouter), or install [Ollama](https://ollama.com) and run `ollama pull qwen2.5-coder:7b`. Restart the server and pick the model in the Agent panel.
 
 **Production build:** `npm run build` (output in `client/dist`), then `npm run preview` to try it.
 
@@ -153,7 +155,7 @@ Vite prints two addresses:
 | ✅ | Terminal | Real shell (PowerShell / bash) in the Panel via node-pty; this computer only until login (step 4) |
 | ✅ | Run and watch | Run/Stop with app preview, file viewers (images, PDF, media, CSV), auto-refresh on disk changes (steps 5–7) |
 | ✅ | Git | Changes, diffs, stage, commit, branches, recent commits; push/pull in the terminal (step 9) |
-| ⬜ | AI agent | Free local models via Ollama or free cloud tiers, diff review and undo (steps 10–11) |
+| 🟡 | AI agent | ✅ streaming chat with Ollama, Gemini, Groq or OpenRouter (step 10) · ⬜ file edits with diff review and undo (step 11) |
 | ⬜ | Language servers and debugger | Autocomplete, errors, breakpoints (steps 12–13) |
 | ⬜ | Phone access and plugins | Login token, HTTPS via Tailscale, PWA, plugin system (steps 14–15) |
 

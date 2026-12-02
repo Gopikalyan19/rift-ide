@@ -1,25 +1,28 @@
 // Agent panel, modelled on Cursor / Antigravity: chat tab, context chips (@file),
-// mode picker (Agent / Ask / Plan) and model picker. Gets connected to a real model in step 10.
+// mode picker (Agent / Ask / Plan) and model picker. Streams answers from the backend over /ws/agent (step 10).
+import { marked } from "marked";
+import DOMPurify from "dompurify";
 import { state, on, activeTab, allFiles } from "../store.js";
 import { icon, fileIcon } from "../icons.js";
 import { esc, basename, showMenu, toast } from "../ui.js";
 import { saveLayout } from "../layout.js";
+import * as api from "../api.js";
 
 const MODES = {
   agent: { label: "Agent", icon: "Infinity", hint: "Plans, edits files and runs commands" },
   ask: { label: "Ask", icon: "MessageSquare", hint: "Answers questions, no edits" },
   plan: { label: "Plan", icon: "ListChecks", hint: "Writes a step-by-step plan first" },
 };
-const MODELS = [
-  { id: "qwen2.5-coder:7b", label: "qwen2.5-coder 7B", note: "Ollama · local" },
-  { id: "qwen2.5-coder:1.5b", label: "qwen2.5-coder 1.5B", note: "Ollama · local, fast" },
-  { id: "gemini-flash", label: "Gemini Flash", note: "Google AI Studio · free tier" },
-];
+let MODELS = []; // [{ id: "provider:model", label, note }] from /api/ai/models
+const MAX_LINES = 400; // small local models have small context windows
 
 let el, body, input, sendBtn, ctxRow;
 let extraContext = []; // paths added with @
 let includeActive = true; // the current file is attached by default
 let started = false;
+let history = []; // [{ role: "user" | "assistant", content }] sent with each message
+let ws = null;
+let streaming = null; // { el, text } of the answer being written
 
 export function initAI(root) {
   el = root;
@@ -66,6 +69,9 @@ export function initAI(root) {
 
   on("active", renderContext);
   on("settings", renderPills);
+  on("mode", loadModels);
+  on("layout", () => state.showAI && !MODELS.length && loadModels());
+  body.addEventListener("click", onCopy);
   renderEmpty();
   renderContext();
   renderPills();
@@ -76,7 +82,8 @@ function onClick(e) {
   if (!b) return;
   const act = b.dataset.act;
   if (act === "new") newChat();
-  else if (act === "history") toast("Chat history arrives with the AI backend (step 10)");
+  else if (act === "history") toast("Chats aren't saved yet: New Chat starts over");
+  else if (act === "retry") loadModels();
   else if (act === "close") document.querySelector('.tb-right [data-toggle="ai"]').click();
   else if (act === "mode") pickMode(b);
   else if (act === "model") pickModel(b);
@@ -93,9 +100,8 @@ function onClick(e) {
   }
 }
 
-// No model is connected until the backend exists (build guide, step 10). Instead of a chat that
-// answers "not connected", the panel says so up front and shows how to connect one.
-const CONNECTED = false;
+// With no model available, the panel says so up front and shows how to connect one.
+let CONNECTED = false;
 const GUIDE = "https://github.com/Gopikalyan19/rift-ide/blob/main/docs/05-build-guide.md#step-10-ai-chat";
 
 function renderEmpty() {
@@ -105,11 +111,15 @@ function renderEmpty() {
       <div class="agent-connect">
         <div class="ac-icon">${icon("Sparkles", 20)}</div>
         <h3>Connect a model</h3>
-        <p>The agent runs on a free model you choose. Nothing is connected yet, so messages can't be sent. You can still write a draft below.</p>
+        ${state.mode === "server"
+          ? `<p>The agent runs on a free model you choose. None was found, so messages can't be sent yet. You can still write a draft below.</p>
         <div class="ac-options">
           <div class="ac-opt"><b>Ollama</b><span>Local · private · free</span><code>ollama pull qwen2.5-coder:7b</code></div>
-          <div class="ac-opt"><b>Gemini</b><span>Free tier · fast</span><code>Key from aistudio.google.com</code></div>
+          <div class="ac-opt"><b>Gemini, Groq, OpenRouter</b><span>Free tiers · fast</span><code>Put the key in server/.env</code></div>
         </div>
+        <p style="font-size:12px">Copy <code>server/.env.example</code> to <code>server/.env</code>, fill it in and restart the server.</p>
+        <button class="btn" data-act="retry">${icon("RefreshCw", 13)} Check again</button>`
+          : `<p>The agent needs the Rift backend, which keeps your API keys on your computer. Start Rift with <code>start-dev.cmd</code> and reload.</p>`}
         <a class="btn primary" href="${GUIDE}" target="_blank" rel="noopener">${icon("ExternalLink", 13)} Open the setup guide</a>
         <h4>Ideas for when it's connected</h4>
         <button class="suggestion" data-act="suggest" data-text="Explain what this file does">${icon("Sparkles", 15)}Explain this file</button>
@@ -130,6 +140,10 @@ function renderEmpty() {
 }
 
 function newChat() {
+  stop();
+  streaming = null; // a late answer to the old chat is dropped
+  setBusy(false);
+  history = [];
   extraContext = [];
   includeActive = true;
   document.getElementById("chat-title").textContent = "New Chat";
@@ -172,8 +186,8 @@ function pickContext(anchor) {
 function renderPills() {
   const m = MODES[state.aiMode] ?? MODES.agent;
   el.querySelector('[data-act="mode"]').innerHTML = `${icon(m.icon, 13)}${m.label}${icon("ChevronDown", 12)}`;
-  const model = MODELS.find((x) => x.id === state.aiModel) ?? MODELS[0];
-  el.querySelector('[data-act="model"]').innerHTML = `${esc(model.label)}${icon("ChevronDown", 12)}`;
+  const model = MODELS.find((x) => x.id === state.aiModel);
+  el.querySelector('[data-act="model"]').innerHTML = `${esc(model?.label ?? "No model")}${icon("ChevronDown", 12)}`;
 }
 
 function pickMode(anchor) {
@@ -186,6 +200,7 @@ function pickMode(anchor) {
 }
 
 function pickModel(anchor) {
+  if (!MODELS.length) return toast("No models found. See “Connect a model” above.");
   const r = anchor.getBoundingClientRect();
   showMenu(r.left, r.top, MODELS.map((m) => ({
     label: `${m.label}  ·  ${m.note}`, checked: state.aiModel === m.id,
@@ -213,16 +228,98 @@ export function prefillAgent(text) {
   }, 50);
 }
 
-function autosize() {
-  input.style.height = "auto";
-  input.style.height = `${Math.min(input.scrollHeight, 200)}px`;
-  sendBtn.disabled = !input.value.trim();
+/** Ask the backend which models are available, and pick one if none is chosen yet. */
+async function loadModels() {
+  if (state.mode !== "server") MODELS = [];
+  else MODELS = await fetch("/api/ai/models").then((r) => (r.ok ? r.json() : []), () => []);
+  CONNECTED = MODELS.length > 0;
+  if (CONNECTED && !MODELS.some((m) => m.id === state.aiModel)) {
+    state.aiModel = MODELS[0].id;
+    saveLayout();
+  }
+  el.querySelector(".composer-note").hidden = CONNECTED;
+  if (!started) renderEmpty();
+  renderPills();
 }
 
-function send() {
+/** The attached files as text for the model. Big files are cut to MAX_LINES. */
+async function contextText(paths) {
+  const parts = [];
+  for (const p of paths) {
+    const open = state.tabs.find((t) => t.path === p && !t.binary);
+    const text = open ? open.content : await api.readFile(p).catch(() => null);
+    if (text === null) continue;
+    const lines = text.split("\n");
+    const cut = lines.length > MAX_LINES ? `\n… (${lines.length - MAX_LINES} more lines not shown)` : "";
+    parts.push(`File: ${p}\n\`\`\`\n${lines.slice(0, MAX_LINES).join("\n")}${cut}\n\`\`\``);
+  }
+  return parts.join("\n\n");
+}
+
+function connect() {
+  if (ws && ws.readyState <= 1) return ws;
+  const proto = location.protocol === "https:" ? "wss" : "ws";
+  ws = new WebSocket(`${proto}://${location.host}/ws/agent`);
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (!streaming) return;
+    if (m.type === "token") {
+      streaming.text += m.d;
+      paint();
+    } else if (m.type === "done") finish(m.stopped ? "\n\n*Stopped.*" : "");
+    else if (m.type === "error") finish("", m.message);
+  };
+  ws.onclose = () => streaming && finish("", "Lost the connection to the Rift backend.");
+  return ws;
+}
+
+let painting = false;
+function paint() {
+  if (painting) return;
+  painting = true;
+  requestAnimationFrame(() => {
+    painting = false;
+    if (!streaming) return;
+    const stick = body.scrollHeight - body.scrollTop - body.clientHeight < 40; // follow the answer unless you scrolled up
+    streaming.el.innerHTML = md(streaming.text) || `<span class="muted">Thinking…</span>`;
+    if (stick) body.scrollTop = body.scrollHeight;
+  });
+}
+
+const md = (text) => DOMPurify.sanitize(marked.parse(text));
+
+function finish(suffix, error) {
+  const { el: out, text } = streaming;
+  streaming = null;
+  if (text) history.push({ role: "assistant", content: text });
+  out.innerHTML = md(text + suffix) + (error ? `<div class="msg-error">${esc(error)}</div>` : "");
+  out.querySelectorAll("pre").forEach((pre) => pre.insertAdjacentHTML("afterbegin", `<button class="copy-btn" data-copy title="Copy">${icon("Copy", 13)}</button>`));
+  out.querySelectorAll("a[href]").forEach((a) => ((a.target = "_blank"), (a.rel = "noopener")));
+  setBusy(false);
+}
+
+function onCopy(e) {
+  const b = e.target.closest("[data-copy]");
+  if (!b) return;
+  navigator.clipboard?.writeText(b.parentElement.querySelector("code")?.textContent ?? "").then(() => toast("Copied"), () => toast("Couldn't copy", true));
+}
+
+function setBusy(on) {
+  sendBtn.classList.toggle("stop", on);
+  sendBtn.title = on ? "Stop" : "Send (Enter)";
+  sendBtn.innerHTML = icon(on ? "X" : "ArrowUp", 15);
+  autosize();
+}
+
+function stop() {
+  if (streaming) ws?.send(JSON.stringify({ type: "stop" }));
+}
+
+async function send() {
+  if (streaming) return stop(); // the send button is the stop button while answering
   const text = input.value.trim();
   if (!text) return;
-  if (!CONNECTED) return toast("Connect a model first. See “Open the setup guide” above.");
+  if (!CONNECTED) return toast("Connect a model first. See “Connect a model” above.");
   if (!started) {
     body.innerHTML = "";
     started = true;
@@ -235,15 +332,25 @@ function send() {
       ${esc(text)}
     </div>`);
   input.value = "";
-  autosize();
-  body.scrollTop = body.scrollHeight;
 
   const mode = MODES[state.aiMode]?.label ?? "Agent";
-  setTimeout(() => {
-    body.insertAdjacentHTML("beforeend", `
-      <div class="msg bot"><div class="who">${icon("Sparkles", 13)} ${esc(mode)} · ${esc(state.aiModel)}</div>No model is connected yet, so I can't answer.
+  const model = MODELS.find((m) => m.id === state.aiModel);
+  body.insertAdjacentHTML("beforeend", `<div class="msg bot"><div class="who">${icon("Sparkles", 13)} ${esc(mode)} · ${esc(model?.label ?? state.aiModel)}</div><div class="md answer"></div></div>`);
+  streaming = { el: body.lastElementChild.querySelector(".answer"), text: "" };
+  setBusy(true);
+  paint();
+  body.scrollTop = body.scrollHeight;
 
-In step 10 you'll run a free local model with Ollama (or use a free Gemini key), and this panel will stream real answers. In step 11 Agent mode will edit files, with a diff for you to review.</div>`);
-    body.scrollTop = body.scrollHeight;
-  }, 400);
+  // files go with the message that mentions them, so later questions in the chat still see them
+  const files = await contextText(ctx);
+  history.push({ role: "user", content: files ? `${files}\n\n${text}` : text });
+  const socket = connect();
+  const go = () => socket.send(JSON.stringify({ type: "chat", model: state.aiModel, mode: state.aiMode, messages: history }));
+  socket.readyState === 1 ? go() : socket.addEventListener("open", go, { once: true });
+}
+
+function autosize() {
+  input.style.height = "auto";
+  input.style.height = `${Math.min(input.scrollHeight, 200)}px`;
+  sendBtn.disabled = !streaming && !input.value.trim();
 }

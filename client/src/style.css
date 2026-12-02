@@ -668,6 +668,14 @@ body.panel-max .bottom-panel { flex: 1; height: auto; }
 .pill.mode { background: rgb(255 255 255 / 0.07); color: var(--text); }
 .send-btn { margin-left: auto; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--accent); color: var(--accent-ink); box-shadow: 0 0 16px rgb(154 140 255 / .25); }
 .send-btn:disabled { background: rgb(255 255 255 / 0.12); color: var(--text-3); }
+/* streamed answers: Markdown, code blocks with a Copy button */
+.msg .answer.md { padding: 0; max-width: none; white-space: normal; font-size: 13.5px; }
+.msg .answer pre { position: relative; overflow-x: auto; padding: 10px 12px; border-radius: 6px; background: var(--editor); border: 1px solid var(--border); }
+.copy-btn { position: absolute; top: 6px; right: 6px; padding: 4px; border-radius: 4px; color: var(--text-2); background: var(--input); opacity: 0; }
+.msg .answer pre:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
+@media (hover: none) { .copy-btn { opacity: 1; } }
+.msg-error { margin-top: 8px; padding: 8px 10px; border-radius: 6px; color: var(--danger); background: rgb(248 81 73 / .1); white-space: pre-wrap; }
+.send-btn.stop { background: var(--text-2); box-shadow: none; }
 .composer-note { padding: 6px 4px 0; font-size: 12px; color: var(--text-3); }
 
 /* ═════════════════════════ Status bar ═════════════════════════ */
