@@ -43,7 +43,7 @@ export function initAI(root) {
           <button class="send-btn" type="submit" title="Send (Enter)" disabled>${icon("ArrowUp", 15)}</button>
         </div>
       </div>
-      <div class="composer-note">Not connected yet. The model is wired up in step 10 of the build guide.</div>
+      <div class="composer-note">No model connected. Your draft is kept until you connect one.</div>
     </form>`;
 
   body = el.querySelector(".agent-body");
@@ -93,8 +93,31 @@ function onClick(e) {
   }
 }
 
+// No model is connected until the backend exists (build guide, step 10). Instead of a chat that
+// answers "not connected", the panel says so up front and shows how to connect one.
+const CONNECTED = false;
+const GUIDE = "https://github.com/Gopikalyan19/rift-ide/blob/main/docs/05-build-guide.md#step-10-ai-chat";
+
 function renderEmpty() {
   started = false;
+  if (!CONNECTED) {
+    body.innerHTML = `
+      <div class="agent-connect">
+        <div class="ac-icon">${icon("Sparkles", 20)}</div>
+        <h3>Connect a model</h3>
+        <p>The agent runs on a free model you choose. Nothing is connected yet, so messages can't be sent. You can still write a draft below.</p>
+        <div class="ac-options">
+          <div class="ac-opt"><b>Ollama</b><span>Local · private · free</span><code>ollama pull qwen2.5-coder:7b</code></div>
+          <div class="ac-opt"><b>Gemini</b><span>Free tier · fast</span><code>Key from aistudio.google.com</code></div>
+        </div>
+        <a class="btn primary" href="${GUIDE}" target="_blank" rel="noopener">${icon("ExternalLink", 13)} Open the setup guide</a>
+        <h4>Ideas for when it's connected</h4>
+        <button class="suggestion" data-act="suggest" data-text="Explain what this file does">${icon("Sparkles", 15)}Explain this file</button>
+        <button class="suggestion" data-act="suggest" data-text="Find bugs in this file and suggest fixes">${icon("Bug", 15)}Find bugs and suggest fixes</button>
+        <button class="suggestion" data-act="suggest" data-text="Add a dark mode toggle to index.html">${icon("Zap", 15)}Add a dark mode toggle</button>
+      </div>`;
+    return;
+  }
   body.innerHTML = `
     <div class="agent-empty">
       <h3>What should we build?</h3>
@@ -117,7 +140,7 @@ function newChat() {
 
 function contextPaths() {
   const tab = activeTab();
-  const list = includeActive && tab ? [tab.path] : [];
+  const list = includeActive && tab && !tab.virtual ? [tab.path] : [];
   for (const p of extraContext) if (!list.includes(p)) list.push(p);
   return list;
 }
@@ -125,7 +148,7 @@ function contextPaths() {
 function renderContext() {
   const tab = activeTab();
   const chips = [];
-  if (includeActive && tab) chips.push(chip(tab.path, "__active"));
+  if (includeActive && tab && !tab.virtual) chips.push(chip(tab.path, "__active"));
   for (const p of extraContext) if (p !== tab?.path || !includeActive) chips.push(chip(p, p));
   ctxRow.innerHTML = `<button type="button" class="ctx-chip add" data-act="add-ctx" title="Add context">${icon("AtSign", 12)}${chips.length ? "" : " Add context"}</button>${chips.join("")}`;
 }
@@ -199,6 +222,7 @@ function autosize() {
 function send() {
   const text = input.value.trim();
   if (!text) return;
+  if (!CONNECTED) return toast("Connect a model first. See “Open the setup guide” above.");
   if (!started) {
     body.innerHTML = "";
     started = true;

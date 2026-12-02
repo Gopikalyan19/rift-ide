@@ -6,8 +6,25 @@ import { state, on } from "../store.js";
 
 let host, term, fit, ws;
 
+// light theme ("Rift Dawn") colours for the terminal; dark ones are set when it's created
+const LIGHT_THEME = {
+  background: "#f4f4f7", foreground: "#2b2b36", cursor: "#6a5af9", cursorAccent: "#f4f4f7",
+  selectionBackground: "rgba(106,90,249,0.22)",
+  black: "#2b2b36", brightBlack: "#6b6b80", red: "#c62828", brightRed: "#e53935",
+  green: "#2e7d32", brightGreen: "#388e3c", yellow: "#a15c00", brightYellow: "#b26a00",
+  blue: "#2f5bd3", brightBlue: "#4169e1", magenta: "#7c3aed", brightMagenta: "#8b5cf6",
+  cyan: "#0e7490", brightCyan: "#0891b2", white: "#d6d6df", brightWhite: "#ffffff",
+};
+let darkTheme = null;
+const applyTheme = () => {
+  if (!term) return;
+  darkTheme ??= term.options.theme;
+  term.options.theme = document.documentElement.dataset.theme === "light" ? LIGHT_THEME : darkTheme;
+};
+
 export function initTerminal(el) {
   host = el;
+  on("theme", applyTheme);
   on("layout", () => requestAnimationFrame(start));
   on("resize", () => requestAnimationFrame(resize));
   new ResizeObserver(() => resize()).observe(host);
@@ -50,6 +67,7 @@ function start() {
   inner.style.cssText = "width:100%;height:100%;overflow:hidden";
   host.appendChild(inner);
   term.open(inner);
+  applyTheme();
   fit.fit();
 
   if (state.mode === "server") connect();

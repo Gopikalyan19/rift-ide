@@ -31,7 +31,7 @@ function highlight(text, idx = []) {
 }
 
 function fileItems(query) {
-  const recent = [...state.tabs].reverse().map((t) => t.path);
+  const recent = [...state.tabs].reverse().filter((t) => !t.virtual).map((t) => t.path);
   const files = allFiles();
   if (!query) {
     const ordered = [...new Set([...recent, ...files])];

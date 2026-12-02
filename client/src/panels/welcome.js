@@ -24,6 +24,7 @@ let recent = (() => {
 const saveRecent = () => localStorage.setItem(RECENT_KEY, JSON.stringify(recent));
 
 on("open", (path) => {
+  if (path.startsWith("ext:")) return; // extension pages are not files
   recent = [{ path, t: Date.now() }, ...recent.filter((r) => r.path !== path)].slice(0, 8);
   saveRecent();
 });
@@ -235,6 +236,7 @@ function render() {
       <div class="w-hello">
         <h1>${greeting()}</h1>
         <p>${recentFiles.length ? "Pick up where you left off, or start something new." : "Open a folder, start a file, or describe what you want to build."}</p>
+        ${state.mode === "demo" ? `<p class="w-note">${icon("Info", 13)} Demo files live only in this browser. <button data-command="file.downloadZip">Download a backup</button> or <button data-command="file.openFolder">open a real folder</button>.</p>` : ""}
       </div>
 
       <form class="welcome-ask">

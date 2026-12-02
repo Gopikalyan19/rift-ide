@@ -13,15 +13,31 @@ import { python } from "@codemirror/lang-python";
 import { state, on, emit, activeTab } from "../store.js";
 import { updateContent } from "../files.js";
 import { extname } from "../ui.js";
-import { riftTheme } from "../editorTheme.js";
+import { editorThemeFor } from "../editorTheme.js";
 import { initWelcome } from "./welcome.js";
+import { isEnabled, languageExtensionFor } from "../extensions.js";
 
 let view;
 let welcome;
+let pageEl;          // container for page tabs (e.g. extension details)
 let currentPath = null;
 const states = new Map(); // path -> EditorState
+const pages = new Map();  // path prefix -> render(el, tab)
+
+/** Let a module draw a page tab (a tab whose path starts with `prefix`) in the editor area. */
+export function registerPage(prefix, render) {
+  pages.set(prefix, render);
+}
+
+// language support can be switched off from the Extensions view
+const lang = new Compartment();
+// dark / light theme follows Settings → Theme
+const themeC = new Compartment();
+const isLight = () => document.documentElement.dataset.theme === "light";
 
 function languageFor(path) {
+  const owner = languageExtensionFor(extname(path));
+  if (owner && !isEnabled(owner)) return [];
   switch (extname(path)) {
     case "js": case "mjs": case "cjs": return javascript();
     case "jsx": return javascript({ jsx: true });
@@ -57,8 +73,8 @@ const wrapExt = () => (state.wordWrap ? EditorView.lineWrapping : []);
 function extensionsFor(path) {
   return [
     basicSetup,
-    riftTheme,
-    languageFor(path),
+    themeC.of(editorThemeFor(isLight())),
+    lang.of(languageFor(path)),
     indentUnit.of("  "),
     EditorState.tabSize.of(2),
     wrap.of(wrapExt()),
@@ -88,6 +104,11 @@ export function initEditor(host) {
   host.appendChild(welcome);
   initWelcome(welcome); // start page: ask the agent, start actions, recent files, templates
 
+  pageEl = document.createElement("div");
+  pageEl.className = "page-host";
+  pageEl.style.display = "none";
+  host.appendChild(pageEl);
+
   view = new EditorView({ parent: host, state: EditorState.create({ doc: "" }) });
 
   // phone: show the key row while typing
@@ -111,6 +132,23 @@ export function initEditor(host) {
   });
   on("reveal", ({ path, line }) => path === currentPath && revealLine(line));
   on("layout", () => view.requestMeasure());
+  // an extension was enabled/disabled: re-apply language support to every open file
+  // theme changed in Settings: re-theme every open file
+  on("theme", () => {
+    const effects = themeC.reconfigure(editorThemeFor(isLight()));
+    for (const [p, st] of states) {
+      if (p === currentPath) view.dispatch({ effects });
+      else states.set(p, st.update({ effects }).state);
+    }
+    view.requestMeasure();
+  });
+  on("extensions", () => {
+    for (const [p, st] of states) {
+      const effects = lang.reconfigure(languageFor(p));
+      if (p === currentPath) view.dispatch({ effects });
+      else states.set(p, st.update({ effects }).state);
+    }
+  });
   on("settings", () => {
     const effects = wrap.reconfigure(wrapExt());
     if (currentPath) view.dispatch({ effects });
@@ -125,6 +163,19 @@ function show() {
   if (currentPath && states.has(currentPath)) states.set(currentPath, view.state);
 
   const tab = activeTab();
+
+  // page tabs (extension details…) replace the code editor
+  const render = tab?.virtual && [...pages].find(([prefix]) => tab.path.startsWith(prefix))?.[1];
+  pageEl.style.display = render ? "block" : "none";
+  if (render) {
+    welcome.style.display = "none";
+    view.dom.style.setProperty("display", "none", "important");
+    if (currentPath !== tab.path) pageEl.scrollTop = 0;
+    currentPath = tab.path;
+    render(pageEl, tab);
+    return;
+  }
+
   welcome.style.display = tab ? "none" : "flex";
   // CodeMirror's base theme sets `display: flex !important` on the editor, so a plain
   // `style.display = "none"` is ignored. An inline !important wins.

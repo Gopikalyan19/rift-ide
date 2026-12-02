@@ -6,7 +6,7 @@ import "./style.css";
 import { undo, redo, selectAll, selectLine } from "@codemirror/commands";
 import { openSearchPanel, gotoLine, selectNextOccurrence } from "@codemirror/search";
 
-import { state, on, emit, activeTab, isDirty } from "./store.js";
+import { state, on, emit, activeTab, isDirty, tabTitle } from "./store.js";
 import { initApi } from "./api.js";
 import { renderIcons } from "./icons.js";
 import { initLayout, showPanel, toggle, setSidebarView, setPanelTab, toggleMaximizePanel, saveLayout, isPhone } from "./layout.js";
@@ -35,7 +35,9 @@ import {
   openFolder, openFileFromDevice, importFiles, saveAs, downloadFile, closeFolder, reopenFolder, restoreLastFolder,
 } from "./workspace.js";
 import { clearRecent } from "./panels/welcome.js";
+import "./panels/extensions.js"; // registers extension detail pages
 import { initLiveServer, goLive, setLive, live } from "./liveServer.js";
+import { applySettings, openSettings, toggleTheme, downloadWorkspaceZip, isLightTheme } from "./settings.js";
 
 const $ = (sel) => document.querySelector(sel);
 const hasTab = () => !!state.active;
@@ -69,6 +71,9 @@ function registerCommands() {
     { id: "file.saveAs", title: "Save As…", icon: "Save", keys: "Ctrl+Shift+S", when: hasTab, run: () => saveAs() },
     { id: "file.download", title: "Download File", icon: "Download", when: hasTab, run: () => downloadFile() },
     { id: "file.closeFolder", title: "Close Folder", icon: "X", when: () => state.mode === "local", disabledHint: "No folder is open", run: () => closeFolder() },
+    { id: "settings.open", title: "Settings", icon: "Settings", keys: "Ctrl+,", run: () => openSettings() },
+    { id: "view.toggleTheme", title: "Toggle Light / Dark Theme", icon: "Eye", keys: "Ctrl+Alt+T", checked: () => isLightTheme(), run: () => toggleTheme() },
+    { id: "file.downloadZip", title: "Download Workspace (.zip)", icon: "Download", run: () => downloadWorkspaceZip() },
     { id: "file.clearRecent", title: "Clear Recently Opened…", icon: "Trash", run: () => clearRecent() },
     { id: "file.reopenFolder", title: "Reopen Last Folder", icon: "FolderOpen", hideWhenDisabled: true, when: () => !!state.pendingFolder, run: () => reopenFolder(state.pendingFolder) },
     { id: "file.save", title: "Save", icon: "Save", keys: "Ctrl+S", when: hasTab, run: () => saveFile() },
@@ -158,6 +163,9 @@ function registerCommands() {
     },
     {
       id: "menu.manage", hidden: true, run: () => menuAt('[data-command="menu.manage"]', [
+        { label: "Settings", keys: "Ctrl+,", run: () => openSettings() },
+        { label: isLightTheme() ? "Dark Theme" : "Light Theme", keys: "Ctrl+Alt+T", run: () => toggleTheme() },
+        "-",
         { label: "Command Palette…", keys: "Ctrl+Shift+P", run: () => openPalette(">") },
         "-",
         { label: "Auto Save", checked: state.autoSave, run: () => run("settings.autoSave") },
@@ -214,8 +222,8 @@ function syncSaveButton() {
   $("#btn-save").classList.toggle("dirty", !!tab && isDirty(tab));
   // command center reads like VS Code's window title: "file — workspace"
   const ws = state.mode === "local" ? state.workspaceName : "workspace";
-  $("#cc-label").textContent = tab ? `${tab.path.split("/").pop()} — ${ws}` : ws;
-  document.title = tab ? `${isDirty(tab) ? "● " : ""}${tab.path.split("/").pop()} — ${NAME}` : NAME;
+  $("#cc-label").textContent = tab ? `${tabTitle(tab)} — ${ws}` : ws;
+  document.title = tab ? `${isDirty(tab) ? "● " : ""}${tabTitle(tab)} — ${NAME}` : NAME;
 }
 
 async function start() {
@@ -284,6 +292,7 @@ if (location.pathname.startsWith("/live/")) {
 }
 
 function boot() {
+  applySettings(); // theme + fonts before anything is drawn
   initLiveServer().catch(() => {});
   start()
     .catch((e) => {

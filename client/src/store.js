@@ -23,7 +23,7 @@ export const state = {
   showSidebar: true,         // desktop toggles
   showPreview: false,
   showTerminal: false,       // the bottom panel
-  showAI: true,              // the agent side bar
+  showAI: false,             // the agent side bar (opens once you want it; the model arrives in step 10)
   sections: { open: true, workspace: true }, // explorer sections
 
   // settings (persisted)
@@ -47,6 +47,8 @@ export function emit(event, data) {
 
 export const activeTab = () => state.tabs.find((t) => t.path === state.active) ?? null;
 export const isDirty = (tab) => tab.content !== tab.saved;
+/** What a tab is called: a page's title, otherwise the file name. */
+export const tabTitle = (tab) => tab.title ?? tab.path.split("/").pop();
 
 /** Flat list of every file path in the tree. */
 export function allFiles(nodes = state.tree, out = []) {

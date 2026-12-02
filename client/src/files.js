@@ -18,7 +18,24 @@ export async function refreshTree() {
 }
 
 /** Open a file in a tab. `line` (1-based) jumps to that line. */
+// ───────── virtual tabs: pages that aren't files (e.g. an extension's details page) ─────────
+const virtualOpeners = new Map(); // path prefix → function(path) that opens it
+
+export function registerVirtual(prefix, opener) {
+  virtualOpeners.set(prefix, opener);
+}
+
+/** Open (or focus) a page tab. `data` describes the page: { kind, id, icon, color }. */
+export function openVirtual(path, title, data) {
+  if (!state.tabs.some((t) => t.path === path)) state.tabs.push({ path, title, content: "", saved: "", virtual: data });
+  state.active = path;
+  emit("tabs");
+  emit("active");
+  emit("open", path);
+}
+
 export async function openFile(path, line) {
+  for (const [prefix, opener] of virtualOpeners) if (path.startsWith(prefix)) return opener(path);
   try {
     if (!state.tabs.some((t) => t.path === path)) {
       const content = await api.readFile(path);
@@ -98,6 +115,7 @@ export function updateContent(path, content) {
 export async function saveFile(path = state.active, { quiet = false } = {}) {
   const tab = state.tabs.find((t) => t.path === path);
   if (!tab) return false;
+  if (tab.virtual) return true; // pages have nothing to save
   if (!isDirty(tab) && quiet) return true;
   try {
     const content = tab.content;

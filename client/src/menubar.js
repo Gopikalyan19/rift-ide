@@ -5,10 +5,10 @@ import { showMenu, hideMenu, menuOpen, esc } from "./ui.js";
 
 // "-" = separator; string = command id; object = custom item
 const MENUS = {
-  File: ["file.new", "file.newFolder", "-", "file.openFile", "file.openFolder", "file.reopenFolder", "file.import", "file.clearRecent", "-", "file.save", "file.saveAs", "file.saveAll", "file.download", "-", "settings.autoSave", "-", "file.close", "file.closeAll", "file.closeFolder", "-", "demo.reset"],
+  File: ["file.new", "file.newFolder", "-", "file.openFile", "file.openFolder", "file.reopenFolder", "file.import", "file.clearRecent", "-", "file.save", "file.saveAs", "file.saveAll", "file.download", "file.downloadZip", "-", "settings.autoSave", "-", "file.close", "file.closeAll", "file.closeFolder", "-", "demo.reset"],
   Edit: ["edit.undo", "edit.redo", "-", "edit.find", "edit.replace", "-", "view.search"],
   Selection: ["edit.selectAll", "edit.selectLine", "edit.selectNext"],
-  View: ["palette.commands", "-", "view.explorer", "view.search", "view.scm", "view.debug", "view.extensions", "-", "view.terminal", "view.output", "view.problems", "-", "view.preview", "view.ai", "view.sidebar", "panel.maximize", "-", "view.wordWrap", "view.zen"],
+  View: ["palette.commands", "-", "view.explorer", "view.search", "view.scm", "view.debug", "view.extensions", "-", "view.terminal", "view.output", "view.problems", "-", "view.preview", "view.ai", "view.sidebar", "panel.maximize", "-", "view.wordWrap", "view.zen", "-", "view.toggleTheme", "settings.open"],
   Go: ["nav.back", "nav.forward", "-", "palette.files", "go.line"],
   Run: ["live.start", "live.stop", "-", "run.start", "run.debug", "-", "run.stop"],
   Terminal: ["terminal.new", "terminal.clear"],

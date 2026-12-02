@@ -37,7 +37,7 @@ function render() {
     </button>
     ${unsaved ? `<button class="item" data-command="file.saveAll" title="Save All">${icon("Save", 13)} ${unsaved} unsaved</button>` : ""}
     <span class="spacer"></span>
-    ${tab ? `
+    ${tab && !tab.virtual ? `
       <button class="item" data-command="go.line" title="Go to Line">Ln ${line}, Col ${col}${selected ? ` (${selected} selected)` : ""}</button>
       <span class="item">Spaces: 2</span>
       <span class="item">UTF-8</span>

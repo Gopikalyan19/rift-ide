@@ -1,6 +1,6 @@
 // Explorer: "Open Editors" + the workspace tree, like VS Code.
 // Click to open; right-click (desktop) or long-press (phone) for actions.
-import { state, on, isDirty } from "../store.js";
+import { state, on, isDirty, tabTitle } from "../store.js";
 import { icon, fileIcon } from "../icons.js";
 import { esc, showMenu, dirname, basename } from "../ui.js";
 import { openFile, createEntry, renameEntry, deleteEntry, closeTab, activate } from "../files.js";
@@ -16,6 +16,10 @@ export function initExplorer(el) {
 
   root.addEventListener("click", (e) => {
     if (suppressClick) return (suppressClick = false);
+    if (e.target.closest("[data-dismiss-hint]")) {
+      localStorage.setItem("rift.hint.longpress", "1");
+      return render();
+    }
     const head = e.target.closest("[data-section]");
     if (head) {
       state.sections[head.dataset.section] = !state.sections[head.dataset.section];
@@ -64,9 +68,9 @@ function render() {
   const openEditors = state.tabs.length
     ? state.tabs.map((t) => `
         <div class="tree-row${t.path === state.active ? " is-active" : ""}" style="padding-left:22px" data-path="${esc(t.path)}" data-open="1" title="${esc(t.path)}">
-          ${fileIcon(t.path)}
-          <span class="tree-name">${esc(basename(t.path))}</span>
-          <span class="tree-desc">${esc(dirname(t.path))}</span>
+          ${t.virtual ? icon(t.virtual.icon, 16, t.virtual.color) : fileIcon(t.path)}
+          <span class="tree-name">${esc(tabTitle(t))}</span>
+          <span class="tree-desc">${t.virtual ? "" : esc(dirname(t.path))}</span>
           ${isDirty(t) ? `<span class="tree-dirty"></span>` : `<button class="row-close icon-btn xs" data-close="${esc(t.path)}" title="Close">${icon("X", 14)}</button>`}
         </div>`).join("")
     : `<div class="tree-empty" style="padding:4px 22px">No editors open</div>`;
@@ -80,7 +84,11 @@ function render() {
           <button class="btn block" data-command="file.import">Import Files</button>
         </div></div>`;
 
-  root.innerHTML =
+  // touch screens: say once that long-press opens the menu (it's otherwise invisible)
+  const hint = matchMedia("(hover: none)").matches && !localStorage.getItem("rift.hint.longpress")
+    ? `<div class="hint">${icon("Info", 14)}<span>Long-press a file or folder for rename, delete and more.</span><button data-dismiss-hint aria-label="Dismiss tip">${icon("X", 14)}</button></div>`
+    : "";
+  root.innerHTML = hint +
     section("open", "Open Editors", openEditors) +
     section("workspace", esc(state.mode === "local" ? state.workspaceName : "Workspace"), `<div class="tree">${tree}</div>`);
   root.scrollTop = scroll;

@@ -13,7 +13,7 @@ export const isPhone = () => phone.matches;
 export const isDrawer = (name) =>
   !isPhone() && ((name === "ai" && agentDrawer.matches) || (name === "files" && sidebarDrawer.matches));
 
-const LAYOUT_KEY = "rift.layout.v1";
+const LAYOUT_KEY = "rift.layout.v2"; // v2: agent closed by default
 const PERSIST = ["mobilePanel", "sidebarView", "panelTab", "showSidebar", "showPreview", "showTerminal", "showAI", "sections", "autoSave", "aiMode", "aiModel", "wordWrap"];
 const FLAG = { files: "showSidebar", preview: "showPreview", terminal: "showTerminal", ai: "showAI" };
 const VIEW_TITLES = { files: "Explorer", search: "Search", scm: "Source Control", debug: "Run and Debug", extensions: "Extensions" };
@@ -154,7 +154,7 @@ function updateTitle() {
   const el = document.getElementById("mobile-title");
   const names = { files: VIEW_TITLES[state.sidebarView], editor: "Code", preview: "Preview", terminal: "Panel", ai: "Agent" };
   const tab = state.tabs.find((t) => t.path === state.active);
-  el.textContent = (state.mobilePanel === "editor" || state.mobilePanel === "preview") && tab ? tab.path.split("/").pop() : names[state.mobilePanel] ?? "";
+  el.textContent = (state.mobilePanel === "editor" || state.mobilePanel === "preview") && tab ? (tab.title ?? tab.path.split("/").pop()) : names[state.mobilePanel] ?? "";
 }
 
 // ───────── resizing ─────────

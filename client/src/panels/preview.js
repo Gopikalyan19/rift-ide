@@ -6,6 +6,7 @@ import * as api from "../api.js";
 import { icon } from "../icons.js";
 import { esc, extname, dirname, joinPath, basename, toast } from "../ui.js";
 import { isLive, liveUrl, goLive } from "../liveServer.js";
+import { isEnabled } from "../extensions.js";
 
 let root;
 let timer;
@@ -17,7 +18,8 @@ export function initPreview(el) {
   on("active", schedule);
   on("layout", schedule);
   on("saved", schedule);
-  on("live", schedule); // switch between Live Server and the built-in renderer
+  on("live", schedule);
+  on("extensions", schedule); // switch between Live Server and the built-in renderer
   on("content", (path) => path === state.active && schedule());
 }
 
@@ -47,9 +49,12 @@ async function render(force = false) {
   document.getElementById("preview-file").textContent = tab ? `· ${basename(tab.path)}` : "";
   lastHtml = null;
 
-  if (!tab) return empty("Eye", "Nothing to preview", "Open an HTML or Markdown file.");
+  if (!tab || tab.virtual) return empty("Eye", "Nothing to preview", "Open an HTML or Markdown file.");
   const ext = extname(tab.path);
 
+  if ((ext === "md" || ext === "markdown") && !isEnabled("lang-md")) {
+    return empty("Info", "Markdown extension is disabled", "Enable it in Extensions → Markdown to see the rendered preview.");
+  }
   if (ext === "md" || ext === "markdown") {
     const scroll = root.scrollTop;
     root.innerHTML = `<article class="md">${DOMPurify.sanitize(marked.parse(tab.content))}</article>`;

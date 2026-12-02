@@ -1,5 +1,6 @@
 // Bottom panel views: OUTPUT (a log of what the IDE did) and PROBLEMS (JSON syntax errors for now).
 import { state, on, emit } from "../store.js";
+import { isEnabled } from "../extensions.js";
 import { icon, fileIcon } from "../icons.js";
 import { esc, basename, dirname, debounce } from "../ui.js";
 import { openFile } from "../files.js";
@@ -23,6 +24,7 @@ export function initOutput(outEl, probEl) {
   on("content", check);
   on("tabs", check);
   on("tree", check);
+  on("extensions", check);
 
   problemsEl.addEventListener("click", (e) => {
     const row = e.target.closest("[data-path]");
@@ -48,6 +50,7 @@ export function clearOutput() {
 function checkProblems() {
   const problems = [];
   for (const tab of state.tabs) {
+    if (!isEnabled("lang-json")) break; // JSON extension disabled: no checking
     if (!/\.json$/i.test(tab.path) || !tab.content.trim()) continue;
     try {
       JSON.parse(tab.content);
