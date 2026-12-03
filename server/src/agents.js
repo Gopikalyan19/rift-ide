@@ -70,9 +70,17 @@ export async function permissionRoute(req, res) {
   const loopback = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress) && !req.get("x-forwarded-for");
   if (!run || !loopback) return res.status(403).json({ allow: false, message: "Unknown run" });
   const id = randomUUID();
+  const tool = String(req.body?.tool_name ?? "tool");
+  // Auto mode, or "Always allow" for this tool in this chat: approve straight away (the turn is checkpointed, so Undo works)
+  if (run.auto || run.allow.has(tool)) return res.json({ allow: true });
   const answer = new Promise((resolve) => run.pending.set(id, resolve));
-  run.out({ type: "approval", id, tool: String(req.body?.tool_name ?? "tool"), input: req.body?.input ?? {} });
+  run.out({ type: "approval", id, tool, input: req.body?.input ?? {} });
   res.json(await answer);
+}
+
+/** "Always allow" clicked during a turn: the running turns stop asking about this tool too. */
+export function allowAlways(tool) {
+  for (const run of runs.values()) run.allow.add(String(tool));
 }
 
 /** The Agent panel answered an approval card. */
@@ -90,10 +98,10 @@ export function answerApproval(id, allow, message) {
  * Run one turn. `session` continues an earlier chat. out({type:"token"|"session"|"approval", ...}).
  * Resolves when the program exits; rejects with a readable Error.
  */
-export function runAgent({ model, mode, prompt, session }, out, signal) {
+export function runAgent({ model, mode, prompt, session, allowTools = [] }, out, signal) {
   const [kind] = String(model).split(":");
   if (session && !SAFE.test(session)) return Promise.reject(new Error("Bad session id"));
-  const readOnly = mode !== "agent";
+  const readOnly = mode !== "agent" && mode !== "auto"; // auto: like agent, without asking
 
   // A key in the environment would bill the API instead of the subscription, so the programs don't see it
   const env = { ...process.env };
@@ -104,7 +112,7 @@ export function runAgent({ model, mode, prompt, session }, out, signal) {
   if (kind === "claude-code") {
     const token = randomUUID();
     const pending = new Map();
-    runs.set(token, { out, pending });
+    runs.set(token, { out, pending, auto: mode === "auto", allow: new Set(allowTools.map(String)) });
     const config = path.join(os.tmpdir(), `rift-mcp-${token}.json`);
     fs.writeFileSync(config, JSON.stringify({ mcpServers: { rift: {
       type: "stdio", command: process.execPath, args: [path.join(here, "permission-mcp.js")],
@@ -167,7 +175,6 @@ function hint(kind, err) {
   return text;
 }
 
-const toolNote = (name, detail) => `\n\n> \`${name}\`${detail ? ` ${detail}` : ""}\n\n`;
 
 /** Claude Code stream-json: partial text deltas, tool calls from assistant messages, the result at the end. */
 function claudeLine(out) {
@@ -178,7 +185,9 @@ function claudeLine(out) {
       for (const b of ev.message?.content ?? []) {
         if (b.type !== "tool_use") continue;
         const i = b.input ?? {};
-        out({ type: "token", d: toolNote(b.name, i.file_path ?? i.path ?? (i.command ? `\`${String(i.command).slice(0, 120)}\`` : i.pattern ?? "")) });
+        const file = i.file_path ?? i.notebook_path ?? i.path;
+        const rel = file && path.isAbsolute(file) && !path.relative(ROOT, file).startsWith("..") ? path.relative(ROOT, file).replaceAll("\\", "/") || "." : file;
+        out({ type: "tool", name: b.name, detail: String(rel ?? i.command ?? i.pattern ?? i.url ?? i.description ?? "").slice(0, 160) });
       }
     }
     if (ev.type === "result") {
@@ -193,11 +202,11 @@ function codexLine(out) {
   return (ev) => {
     if (ev.type === "thread.started" && ev.thread_id) out({ type: "session", id: ev.thread_id });
     const item = ev.item ?? {};
-    if (ev.type === "item.started" && item.type === "command_execution") out({ type: "token", d: toolNote("run", `\`${String(item.command ?? "").slice(0, 120)}\``) });
+    if (ev.type === "item.started" && item.type === "command_execution") out({ type: "tool", name: "Bash", detail: String(item.command ?? "").slice(0, 160) });
     if (ev.type === "item.completed" && item.type === "agent_message" && item.text) out({ type: "token", d: `${item.text}\n\n` });
     if (ev.type === "item.completed" && item.type === "file_change") {
       const files = (item.changes ?? []).map((c) => c.path).filter(Boolean).join(", ");
-      out({ type: "token", d: toolNote("edit", files) });
+      out({ type: "tool", name: "Edit", detail: files });
     }
     if (ev.type === "turn.failed" || ev.type === "error") return ev.error?.message ?? ev.message ?? "Codex failed";
   };

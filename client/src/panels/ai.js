@@ -7,11 +7,13 @@ import { icon, fileIcon } from "../icons.js";
 import { esc, basename, showMenu, toast } from "../ui.js";
 import { saveLayout } from "../layout.js";
 import * as api from "../api.js";
+import { openCheckpointDiff } from "./git.js";
 
 const MODES = {
-  agent: { label: "Agent", icon: "Infinity", hint: "Plans, edits files and runs commands" },
   ask: { label: "Ask", icon: "MessageSquare", hint: "Answers questions, no edits" },
-  plan: { label: "Plan", icon: "ListChecks", hint: "Writes a step-by-step plan first" },
+  plan: { label: "Plan", icon: "ListChecks", hint: "Plans first, edits after you approve" },
+  agent: { label: "Agent", icon: "Infinity", hint: "Edits and runs commands, asks first" },
+  auto: { label: "Auto", icon: "Zap", hint: "Works without asking · Undo is one click" },
 };
 let MODELS = []; // [{ id: "provider:model", label, note }] from /api/ai/models
 const MAX_LINES = 400; // small local models have small context windows
@@ -87,6 +89,9 @@ function onClick(e) {
   if (act === "new") newChat();
   else if (act === "history") openHistory(b);
   else if (act === "allow" || act === "deny") answer(b, act === "allow");
+  else if (act === "always") answer(b, true, true);
+  else if (act === "cp-diff") openCheckpointDiff(b.dataset.from, b.dataset.to, b.dataset.path);
+  else if (act === "cp-undo" || act === "cp-redo") restoreCheckpoint(b);
   else if (act === "retry") loadModels();
   else if (act === "close") document.querySelector('.tb-right [data-toggle="ai"]').click();
   else if (act === "mode") pickMode(b);
@@ -142,7 +147,7 @@ function renderEmpty() {
       <div class="ae-icon">${modelIcon(state.aiModel, 22)}</div>
       <h3>What should we build?</h3>
       <p>${agent
-        ? `<b>${esc(model?.label ?? "")}</b> reads your workspace, edits files and runs commands. It asks before every change.`
+        ? `<b>${esc(model?.label ?? "")}</b> reads your workspace, edits files and runs commands. ${state.aiMode === "auto" ? "In Auto mode it works without asking, and Undo is one click." : state.aiMode === "agent" ? "It asks before every change." : "In this mode it won't change files."}`
         : `Chat with <b>${esc(model?.label ?? "a model")}</b> about your code. Pick Claude Code or Codex to let it edit files.`}</p>
       <div class="suggestions">
         <button class="suggestion" data-act="suggest" data-text="Explain what this file does">${icon("Sparkles", 15)}<span>Explain this file</span></button>
@@ -161,6 +166,7 @@ function newChat() {
   session = null;
   chatId = crypto.randomUUID();
   transcript = [];
+  allowTools = new Set();
   extraContext = [];
   includeActive = true;
   document.getElementById("chat-title").textContent = "New Chat";
@@ -205,29 +211,124 @@ const modelIcon = (id, size) => (/^claude/.test(id) ? icon("Claude", size) : /^c
 
 function renderPills() {
   const m = MODES[state.aiMode] ?? MODES.agent;
-  el.querySelector('[data-act="mode"]').innerHTML = `${icon(m.icon, 13)}${m.label}${icon("ChevronDown", 12)}`;
+  el.querySelector('[data-act="mode"]').innerHTML = `${icon(m.icon, 13)}${m.label}${state.aiAutoCommit ? `<span class="pill-tag" title="Auto-commit is on">${icon("GitBranch", 11)}</span>` : ""}${icon("ChevronDown", 12)}`;
   const model = MODELS.find((x) => x.id === state.aiModel);
   el.querySelector('[data-act="model"]').innerHTML = `${model ? modelIcon(model.id, 13) : ""}${esc(model?.label ?? "No model")}${icon("ChevronDown", 12)}`;
   if (!started && CONNECTED) renderEmpty(); // the welcome text names the model
 }
 
-function pickMode(anchor) {
+/** A popover above a composer button (the mode and model pickers). */
+function openPopover(anchor, width, html) {
+  closePicker();
+  picker = document.createElement("div");
+  picker.className = "model-picker";
+  picker.innerHTML = html;
+  document.body.appendChild(picker);
   const r = anchor.getBoundingClientRect();
-  showMenu(r.left, r.top, Object.entries(MODES).map(([id, m]) => ({
-    label: `${m.label}  ·  ${m.hint}`, checked: state.aiMode === id,
-    run: () => { state.aiMode = id; saveLayout(); renderPills(); },
-  })));
-  positionAbove();
+  const w = Math.min(width, innerWidth - 16);
+  picker.style.width = `${w}px`;
+  picker.style.left = `${Math.max(8, Math.min(r.left, innerWidth - w - 8))}px`;
+  picker.style.bottom = `${innerHeight - r.top + 6}px`;
+  picker.style.maxHeight = `${Math.max(200, r.top - 16)}px`;
+  picker.dataset.for = anchor.dataset.act;
+  picker.addEventListener("keydown", (e) => {
+    const items = [...picker.querySelectorAll(".mp-item, .mp-more")];
+    const i = items.indexOf(document.activeElement);
+    if (e.key === "Escape") { closePicker(); anchor.focus(); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const next = e.key === "ArrowDown" ? (i < 0 ? 0 : Math.min(i + 1, items.length - 1)) : i <= 0 ? -1 : i - 1;
+      (next < 0 ? picker.querySelector("input") ?? items[0] : items[next])?.focus();
+    }
+  });
+  document.addEventListener("pointerdown", outside, true);
+  return picker;
 }
 
+function pickMode(anchor) {
+  if (picker?.dataset.for === "mode") return closePicker();
+  const pop = openPopover(anchor, 300, `<div class="mp-list" role="listbox">
+    ${Object.entries(MODES).map(([id, m]) => `<button class="mp-item tall${state.aiMode === id ? " on" : ""}" data-mode="${id}" role="option" aria-selected="${state.aiMode === id}">
+      ${icon(m.icon, 15)}<span class="mp-name"><b>${esc(m.label)}</b><small>${esc(m.hint)}</small></span>${state.aiMode === id ? icon("Check", 14) : ""}</button>`).join("")}
+    <div class="mp-sep"></div>
+    <button class="mp-item tall" data-toggle="autocommit" role="switch" aria-checked="${!!state.aiAutoCommit}">
+      ${icon("GitBranch", 15)}<span class="mp-name"><b>Auto-commit</b><small>Commit changes after each answer</small></span><span class="switch${state.aiAutoCommit ? " on" : ""}"></span></button>
+  </div>`);
+  pop.addEventListener("click", (e) => {
+    const b = e.target.closest(".mp-item");
+    if (!b) return;
+    if (b.dataset.mode) {
+      state.aiMode = b.dataset.mode;
+      saveLayout(); renderPills(); closePicker(); input.focus();
+    } else {
+      state.aiAutoCommit = !state.aiAutoCommit;
+      saveLayout(); renderPills();
+      b.setAttribute("aria-checked", String(state.aiAutoCommit));
+      b.querySelector(".switch").classList.toggle("on", state.aiAutoCommit);
+    }
+  });
+  (pop.querySelector(".mp-item.on") ?? pop.querySelector(".mp-item")).focus();
+}
+
+// ───────── model picker: search, grouped by provider, the first few of each shown ─────────
+const PER_GROUP = 5;
+/** "gemini-2.5-flash-lite" → "Gemini 2.5 Flash Lite"; names that already have capitals or spaces stay as they are. */
+const prettyName = (s) => (/[A-Z ]/.test(s) ? s : s.replace(/^models\//, "").split(/[-_]/).map((w) => (/^\d/.test(w) || w.length < 3 && w !== "pro" ? w : w[0].toUpperCase() + w.slice(1))).join(" ").replace(/ (\d) (\d)\b/g, " $1.$2"));
+const groupOf = (m) => (/^(claude-code|codex):/.test(m.id) ? { key: "agents", title: "Agents", sub: "edit files with your own login" } : { key: m.note.split(" · ")[0], title: m.note.split(" · ")[0], sub: m.note.split(" · ").slice(1).join(" · ") });
+let picker = null;
+
+function closePicker() {
+  picker?.remove();
+  picker = null;
+  document.removeEventListener("pointerdown", outside, true);
+}
+// a click on the button that opened it is handled by that button (it toggles)
+const outside = (e) => !picker?.contains(e.target) && !e.target.closest(`[data-act="${picker?.dataset.for}"]`) && closePicker();
+
 function pickModel(anchor) {
+  if (picker?.dataset.for === "model") return closePicker();
   if (!MODELS.length) return toast("No models found. See “Connect a model” above.");
-  const r = anchor.getBoundingClientRect();
-  showMenu(r.left, r.top, MODELS.map((m) => ({
-    label: `${m.label}  ·  ${m.note}`, checked: state.aiModel === m.id,
-    run: () => { state.aiModel = m.id; saveLayout(); renderPills(); },
-  })));
-  positionAbove();
+  const open = new Set(); // groups showing all their models
+  openPopover(anchor, 320, `<div class="mp-search">${icon("Search", 13)}<input placeholder="Search models" spellcheck="false" aria-label="Search models"></div><div class="mp-list" role="listbox"></div>`);
+  const q = picker.querySelector("input"), list = picker.querySelector(".mp-list");
+
+  const render = () => {
+    const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const groups = new Map();
+    for (const m of MODELS) {
+      const hay = `${m.id} ${prettyName(m.label)} ${m.note}`.toLowerCase();
+      if (words.some((w) => !hay.includes(w))) continue;
+      const g = groupOf(m);
+      if (!groups.has(g.key)) groups.set(g.key, { ...g, items: [] });
+      groups.get(g.key).items.push(m);
+    }
+    list.innerHTML = [...groups.values()].map((g) => {
+      // keep the chosen model visible even when the group is folded
+      const all = words.length || open.has(g.key) || g.items.length <= PER_GROUP + 1;
+      const shown = all ? g.items : g.items.filter((m, i) => i < PER_GROUP || m.id === state.aiModel);
+      return `<div class="mp-group">${esc(g.title)}${g.sub ? `<span>${esc(g.sub)}</span>` : ""}</div>
+        ${shown.map((m) => `<button class="mp-item${m.id === state.aiModel ? " on" : ""}" data-id="${esc(m.id)}" role="option" aria-selected="${m.id === state.aiModel}" title="${esc(m.id)}">
+          ${modelIcon(m.id, 14)}<span class="mp-name">${esc(prettyName(m.label))}</span>${m.id === state.aiModel ? icon("Check", 14) : ""}</button>`).join("")}
+        ${all ? "" : `<button class="mp-more" data-group="${esc(g.key)}">Show ${g.items.length - shown.length} more</button>`}`;
+    }).join("") || `<div class="mp-empty">No models match “${esc(q.value)}”</div>`;
+  };
+
+  const choose = (id) => { state.aiModel = id; saveLayout(); renderPills(); closePicker(); input.focus(); };
+  list.addEventListener("click", (e) => {
+    const more = e.target.closest(".mp-more");
+    if (more) { open.add(more.dataset.group); render(); return; }
+    const item = e.target.closest(".mp-item");
+    if (item) choose(item.dataset.id);
+  });
+  q.addEventListener("input", render);
+  q.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    list.querySelector(".mp-item")?.click();
+  });
+  render();
+  list.querySelector(".mp-item.on")?.scrollIntoView({ block: "nearest" });
+  q.focus();
 }
 
 /** Menus opened from the composer should open upwards. */
@@ -286,6 +387,9 @@ function connect() {
     if (!streaming) return;
     if (m.type === "session") session = { model: state.aiModel, id: m.id };
     else if (m.type === "approval") showApproval(m);
+    else if (m.type === "tool") showTool(m);
+    else if (m.type === "changes") streaming.changes = { from: m.from, to: m.to, files: m.files };
+    else if (m.type === "commit" && streaming.changes) streaming.changes.commit = m.hash ? { hash: m.hash } : { error: m.error };
     else if (m.type === "token") {
       streaming.text += m.d;
       paint();
@@ -314,12 +418,33 @@ const md = (text) => DOMPurify.sanitize(marked.parse(text));
 // ───────── approvals: Claude Code asks before each edit and command (server/src/agents.js) ─────────
 const TITLES = { Edit: "Edit file", Write: "Write file", Bash: "Run command", ExitPlanMode: "Approve plan", NotebookEdit: "Edit notebook", WebFetch: "Fetch web page" };
 
-function showApproval(m) {
-  // freeze the text so far; the card goes under it and the answer continues below the card
+/** Freeze the text so far, put `node` under it, and continue the answer below. `saved`: its HTML for the history. */
+function insertBlock(node, saved = "") {
   const seg = streaming;
-  if (!seg) return;
   seg.el.innerHTML = md(seg.text);
-  seg.all += seg.text;
+  seg.all += seg.text + (saved ? `\n\n${saved}\n\n` : "");
+  const answerEl = document.createElement("div");
+  answerEl.className = "md answer";
+  seg.el.after(node, answerEl);
+  if (!seg.text) seg.el.remove();
+  seg.el = answerEl;
+  seg.text = "";
+  const stick = body.scrollHeight - body.scrollTop - body.clientHeight < 80;
+  if (stick) body.scrollTop = body.scrollHeight;
+}
+
+// one line per step the agent takes, like Claude Code in a terminal: ● Edit page.html
+const shortPath = (d) => (/^([a-z]:)?[\\/]/i.test(d) ? d.split(/[\\/]/).slice(-2).join("/") : d);
+function showTool(m) {
+  if (!streaming) return;
+  const html = `<div class="tool-line"><span class="dot"></span><b>${esc(m.name)}</b><span class="tl-detail">${esc(shortPath(m.detail ?? ""))}</span></div>`;
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  insertBlock(t.content.firstChild, html);
+}
+
+function showApproval(m) {
+  if (!streaming) return;
   const i = m.input ?? {};
   const lines = (s, kind) => String(s ?? "").split("\n").slice(0, 300).map((l) => `<div class="ap-line ${kind}">${esc(l) || " "}</div>`).join("");
   const view = m.tool === "Edit" ? `<div class="ap-diff">${lines(i.old_string, "del")}${lines(i.new_string, "add")}</div>`
@@ -336,21 +461,24 @@ function showApproval(m) {
     ${view}
     <div class="ap-actions">
       <button class="btn" data-act="deny" data-id="${esc(m.id)}">Deny</button>
+      ${m.tool === "ExitPlanMode" ? "" : `<button class="btn" data-act="always" data-id="${esc(m.id)}" data-tool="${esc(m.tool)}" title="Don't ask again about ${esc(m.tool)} in this chat">Always allow</button>`}
       <button class="btn primary" data-act="allow" data-id="${esc(m.id)}">${m.tool === "ExitPlanMode" ? "Approve plan" : "Allow"}</button>
     </div>`;
-  const answerEl = document.createElement("div");
-  answerEl.className = "md answer";
-  seg.el.after(card, answerEl);
-  if (!seg.text) seg.el.remove();
-  seg.el = answerEl;
-  seg.text = "";
+  insertBlock(card);
   card.querySelector(".btn.primary").focus();
   body.scrollTop = body.scrollHeight;
 }
 
-function answer(btn, allow) {
+let allowTools = new Set(); // "Always allow" in this chat: sent with every message, so the agent stops asking
+
+function answer(btn, allow, always = false) {
+  if (always) {
+    allowTools.add(btn.dataset.tool);
+    ws?.send(JSON.stringify({ type: "always", tool: btn.dataset.tool }));
+  }
   ws?.send(JSON.stringify({ type: "approve", id: btn.dataset.id, allow }));
-  btn.closest(".ap-actions").innerHTML = `<span class="ap-done ${allow ? "ok" : "no"}">${icon(allow ? "Check" : "X", 13)} ${allow ? "Allowed" : "Denied"}</span>`;
+  const label = always ? `Always allowed in this chat` : allow ? "Allowed" : "Denied";
+  btn.closest(".ap-actions").innerHTML = `<span class="ap-done ${allow ? "ok" : "no"}">${icon(allow ? "Check" : "X", 13)} ${label}</span>`;
 }
 
 // ───────── chat history (server/src/chats.js) ─────────
@@ -384,19 +512,63 @@ async function loadChat(id) {
   document.getElementById("chat-title").textContent = c.title.length > 28 ? `${c.title.slice(0, 28)}…` : c.title;
   body.innerHTML = transcript.map((x) => x.role === "user"
     ? youHtml(x.text, x.ctx)
-    : `<div class="msg bot"><div class="md answer">${md(x.text)}</div></div>`).join("");
+    : `<div class="msg bot"><div class="md answer">${md(x.text)}</div>${x.changes ? changesHtml(x.changes, x.changes.undone) : ""}</div>`).join("");
   body.scrollTop = body.scrollHeight;
 }
 
 /** Your message: no whitespace in the template, because the text keeps its own line breaks. */
 const youHtml = (text, ctx = []) => `<div class="msg you">${ctx.length ? `<div class="ctx">${ctx.map((p) => `<span class="ctx-chip">${fileIcon(p, 12)}${esc(basename(p))}</span>`).join("")}</div>` : ""}<div class="you-text">${esc(text)}</div></div>`;
 
+// ───────── what the agent changed: list, diffs, undo (server/src/checkpoints.js) ─────────
+function changesHtml(c, undone = false) {
+  const add = c.files.reduce((n, f) => n + f.add, 0), del = c.files.reduce((n, f) => n + f.del, 0);
+  const tag = { A: "added", D: "deleted" };
+  const folder = (p) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
+  return `<div class="changes" data-from="${c.from}" data-to="${c.to}">
+    <div class="ch-head">${icon("GitBranch", 13)}<b>${c.files.length} file${c.files.length === 1 ? "" : "s"} changed</b>
+      <span class="ch-add">+${add}</span><span class="ch-del">−${del}</span>
+      ${undone
+        ? `<button class="btn xs" data-act="cp-redo" title="Put the agent's changes back">${icon("Redo2", 13)} Redo</button>`
+        : `<button class="btn xs" data-act="cp-undo" title="Put these files back as they were before this answer">${icon("Undo2", 13)} Undo</button>`}
+    </div>
+    ${c.commit?.hash ? `<div class="ch-commit">${icon("Check", 12)} Committed <code>${esc(c.commit.hash)}</code>${undone ? " · Undo changed the files, not the commit" : ""}</div>` : ""}
+    ${c.commit?.error ? `<div class="ch-commit no" title="${esc(c.commit.error)}">${icon("X", 12)} Not committed: ${esc(c.commit.error)}</div>` : ""}
+    ${c.files.map((f) => `<button class="ch-file" data-act="cp-diff" data-from="${c.from}" data-to="${c.to}" data-path="${esc(f.path)}" title="Show the diff">
+      ${fileIcon(f.path, 14)}<span class="ch-name${f.status === "D" ? " gone" : ""}">${esc(basename(f.path))}</span><span class="tree-desc">${esc([folder(f.path), tag[f.status]].filter(Boolean).join(" · "))}</span>
+      <span class="ch-n"><span class="ch-add">+${f.add}</span> <span class="ch-del">−${f.del}</span></span></button>`).join("")}
+  </div>`;
+}
+
+async function restoreCheckpoint(btn) {
+  const box = btn.closest(".changes");
+  const entry = transcript.find((x) => x.changes?.from === box.dataset.from);
+  const redo = btn.dataset.act === "cp-redo";
+  const to = redo ? entry?.changes.redo : box.dataset.from;
+  if (!to) return toast("Nothing to redo", true);
+  btn.disabled = true;
+  try {
+    const res = await fetch("/api/checkpoints/restore", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to }) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    const c = entry?.changes ?? { from: box.dataset.from, to: box.dataset.to, files: [] };
+    c.undone = !redo;
+    if (!redo) c.redo = data.undo; // the state just replaced, to put it back
+    saveChat();
+    box.outerHTML = changesHtml(c, c.undone);
+    toast(redo ? "Changes put back" : "Changes undone");
+  } catch (e) {
+    btn.disabled = false;
+    toast(`Couldn't ${redo ? "redo" : "undo"}: ${e.message}`, true);
+  }
+}
+
 function finish(suffix, error) {
-  const { el: out, text: last, all } = streaming;
+  const { el: out, text: last, all, changes } = streaming;
   const text = all + last;
   streaming = null;
   if (text) history.push({ role: "assistant", content: text });
-  if (text || error) transcript.push({ role: "assistant", text: text + (error ? `\n\n*Error: ${error}*` : "") });
+  if (text || error || changes) transcript.push({ role: "assistant", text: text + (error ? `\n\n*Error: ${error}*` : ""), ...(changes && { changes }) });
+  if (changes) out.closest(".msg")?.insertAdjacentHTML("beforeend", changesHtml(changes));
   saveChat();
   if (!out.isConnected) return setBusy(false);
   // only the part after the last approval card is still open; earlier parts are already painted
@@ -439,7 +611,7 @@ async function send() {
 
   const mode = MODES[state.aiMode]?.label ?? "Agent";
   const model = MODELS.find((m) => m.id === state.aiModel);
-  body.insertAdjacentHTML("beforeend", `<div class="msg bot"><div class="who">${modelIcon(state.aiModel, 13)} ${esc(mode)} · ${esc(model?.label ?? state.aiModel)}</div><div class="md answer"></div></div>`);
+  body.insertAdjacentHTML("beforeend", `<div class="msg bot" title="${esc(mode)} · ${esc(model?.label ?? state.aiModel)}"><div class="md answer"></div></div>`);
   streaming = { el: body.lastElementChild.querySelector(".answer"), text: "", all: "" };
   transcript.push({ role: "user", text, ctx });
   setBusy(true);
@@ -451,7 +623,10 @@ async function send() {
   history.push({ role: "user", content: files ? `${files}\n\n${text}` : text });
   const socket = connect();
   const resume = session?.model === state.aiModel ? session.id : undefined; // a different agent starts fresh
-  const go = () => socket.send(JSON.stringify({ type: "chat", model: state.aiModel, mode: state.aiMode, messages: history, session: resume }));
+  const go = () => socket.send(JSON.stringify({
+    type: "chat", model: state.aiModel, mode: state.aiMode, messages: history, session: resume,
+    allowTools: [...allowTools], autoCommit: !!state.aiAutoCommit,
+  }));
   socket.readyState === 1 ? go() : socket.addEventListener("open", go, { once: true });
 }
 

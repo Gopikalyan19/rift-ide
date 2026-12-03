@@ -4,10 +4,13 @@
 // Protocol (matches client/src/panels/ai.js):
 //   in  {type:"chat", model:"provider:model", mode, messages:[{role,content}]} / {type:"stop"}
 //   out {type:"token", d} {type:"done"} {type:"error", message}
+//   agents also: {type:"session", id} {type:"approval", id, tool, input} {type:"changes", from, to, files}
 import { WebSocketServer } from "ws";
 import { claudeEnabled, listClaudeModels, streamClaude } from "./claude.js";
-import { listAgents, isAgent, runAgent, answerApproval } from "./agents.js";
+import { listAgents, isAgent, runAgent, answerApproval, allowAlways } from "./agents.js";
 import { isFromThisComputer } from "./terminal.js";
+import { snapshot, changes } from "./checkpoints.js";
+import { git } from "./git.js";
 
 const PROVIDERS = [
   // OpenAI uses its Responses API (Codex models aren't on chat completions); see streamResponses
@@ -66,6 +69,7 @@ agentWss.on("connection", (ws, req) => {
     try { m = JSON.parse(raw); } catch { return; }
     if (m.type === "stop") return abort?.abort();
     if (m.type === "approve") return local && answerApproval(String(m.id), m.allow === true, m.message);
+    if (m.type === "always") return local && allowAlways(String(m.tool)); // "Always allow" clicked mid-turn
     if (m.type !== "chat" || abort) return;
     abort = new AbortController();
     try {
@@ -73,7 +77,16 @@ agentWss.on("connection", (ws, req) => {
         if (!local) throw new Error("Claude Code and Codex only run from the computer running Rift for now (login comes in build guide step 14).");
         // the agent reads the workspace itself and keeps its own history, so only the newest message goes in
         const prompt = String([...(m.messages ?? [])].reverse().find((x) => x.role === "user")?.content ?? "");
-        await runAgent({ model: m.model, mode: m.mode, prompt, session: m.session }, send, abort.signal);
+        // checkpoint before and after, so the panel can list what changed and undo it (checkpoints.js)
+        const before = await snapshot(`before: ${prompt.slice(0, 72)}`);
+        try {
+          await runAgent({ model: m.model, mode: m.mode, prompt, session: m.session, allowTools: Array.isArray(m.allowTools) ? m.allowTools : [] }, send, abort.signal);
+        } finally {
+          const after = await snapshot("after agent turn").catch(() => null);
+          const files = after ? await changes(before, after).catch(() => []) : [];
+          if (files.length) send({ type: "changes", from: before, to: after, files });
+          if (files.length && m.autoCommit && !abort.signal.aborted) send({ type: "commit", ...(await commit(prompt, files)) });
+        }
       } else await streamChat(m, (d) => send({ type: "token", d }), abort.signal);
       send({ type: "done" });
     } catch (e) {
@@ -84,11 +97,26 @@ agentWss.on("connection", (ws, req) => {
   });
 });
 
+/** Auto-commit: commit only the files the agent changed, if the workspace is a Git repo. → { hash } or { error } */
+async function commit(prompt, files) {
+  try {
+    if ((await git(["rev-parse", "--is-inside-work-tree"]).catch(() => "")).trim() !== "true")
+      return { error: "Not a Git repository. Initialize one in Source Control to auto-commit." };
+    const paths = files.map((f) => f.path);
+    const title = prompt.split("\n")[0].trim().slice(0, 64) || "Agent changes";
+    await git(["add", "-A", "--", ...paths]);
+    await git(["commit", "-q", "--no-verify", "-m", `${title}\n\nMade by the Rift agent.`, "--", ...paths]);
+    return { hash: (await git(["rev-parse", "--short", "HEAD"])).trim() };
+  } catch (e) {
+    return { error: e.message };
+  }
+}
+
 async function streamChat({ model = "", mode, messages }, onToken, signal) {
   const [pid, ...rest] = String(model).split(":");
   if (!Array.isArray(messages) || !messages.length) throw new Error("Nothing to send");
   const turns = messages.filter((x) => ["user", "assistant"].includes(x.role)).map((x) => ({ role: x.role, content: String(x.content) }));
-  const system = SYSTEM[mode] ?? SYSTEM.ask;
+  const system = SYSTEM[mode === "auto" ? "agent" : mode] ?? SYSTEM.ask;
   if (pid === "claude") {
     if (!claudeEnabled()) throw new Error("Claude isn't set up. Add ANTHROPIC_API_KEY to server/.env and restart the server.");
     return streamClaude({ model: rest.join(":"), system, messages: turns }, onToken, signal);

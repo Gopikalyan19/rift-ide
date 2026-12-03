@@ -12,6 +12,7 @@ import { gitRouter } from "./git.js";
 import { agentWss, listModels } from "./ai.js";
 import { permissionRoute } from "./agents.js";
 import { chatsRouter } from "./chats.js";
+import { checkpointsRouter } from "./checkpoints.js";
 
 const IGNORED = new Set(["node_modules", ".git", "dist"]);
 const TEXT = /\.(html?|css|m?js|cjs|jsx|tsx?|json|md|txt|py|svg|xml|ya?ml|toml|env|sh|sql|java|c|cpp|h|cs|go|rs|rb|php|vue|svelte)$/i;
@@ -102,6 +103,7 @@ app.use("/api/git", gitRouter);
 app.get("/api/ai/models", async (_req, res) => res.json(await listModels()));
 app.post("/api/agent/permission", permissionRoute); // Claude Code's permission hook (this computer, per-run token)
 app.use("/api/chats", chatsRouter);
+app.use("/api/checkpoints", checkpointsRouter);
 
 app.get("/api/run/status", async (_req, res) => res.json(await run.status()));
 app.post("/api/run/start", localOnly, async (req, res) => res.json(await run.start(req.body?.command)));

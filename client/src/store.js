@@ -29,7 +29,8 @@ export const state = {
   // settings (persisted)
   autoSave: false,
   wordWrap: true,            // long lines wrap instead of scrolling sideways (Alt+Z)
-  aiMode: "agent",           // "agent" | "ask" | "plan"
+  aiMode: "agent",           // "agent" | "auto" | "ask" | "plan"
+  aiAutoCommit: false,       // commit the agent's changes after each answer
   aiModel: "qwen2.5-coder:7b",
 };
 

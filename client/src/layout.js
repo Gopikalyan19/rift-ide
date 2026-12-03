@@ -14,7 +14,7 @@ export const isDrawer = (name) =>
   !isPhone() && ((name === "ai" && agentDrawer.matches) || (name === "files" && sidebarDrawer.matches));
 
 const LAYOUT_KEY = "rift.layout.v2"; // v2: agent closed by default
-const PERSIST = ["mobilePanel", "sidebarView", "panelTab", "showSidebar", "showPreview", "showTerminal", "showAI", "sections", "autoSave", "aiMode", "aiModel", "wordWrap"];
+const PERSIST = ["mobilePanel", "sidebarView", "panelTab", "showSidebar", "showPreview", "showTerminal", "showAI", "sections", "autoSave", "aiMode", "aiModel", "aiAutoCommit", "wordWrap"];
 const FLAG = { files: "showSidebar", preview: "showPreview", terminal: "showTerminal", ai: "showAI" };
 const VIEW_TITLES = { files: "Explorer", search: "Search", scm: "Source Control", debug: "Run and Debug", extensions: "Extensions" };
 

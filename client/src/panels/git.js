@@ -189,3 +189,25 @@ function renderDiff(diff) {
   }
   return out.join("");
 }
+
+// ───────── agent changes: diff between two checkpoints (server/src/checkpoints.js) ─────────
+const CP = "cp-diff:";
+export function openCheckpointDiff(from, to, path) {
+  openVirtual(`${CP}${from}..${to}:${path}`, `${basename(path)} (Agent changes)`, { kind: "diff", icon: "Sparkles", path, from, to });
+}
+registerVirtual(CP, (p) => {
+  const m = /^cp-diff:([0-9a-f]{40})\.\.([0-9a-f]{40}):(.+)$/.exec(p);
+  if (m) openCheckpointDiff(m[1], m[2], m[3]);
+});
+registerPage(CP, async (el, tab) => {
+  const { path, from, to } = tab.virtual;
+  el.innerHTML = `<div class="preview-empty">Loading diff…</div>`;
+  try {
+    const res = await fetch(`/api/checkpoints/diff?from=${from}&to=${to}&path=${encodeURIComponent(path)}`);
+    const { diff, error } = await res.json();
+    if (!res.ok) throw new Error(error);
+    el.innerHTML = `<div class="diff"><div class="diff-title">${fileIcon(path, 16)} ${esc(path)} <span class="tree-desc">changed by the agent</span></div>${renderDiff(diff)}</div>`;
+  } catch (e) {
+    el.innerHTML = `<div class="preview-empty error">${esc(e.message)}</div>`;
+  }
+});
