@@ -98,6 +98,7 @@ export function runAgent({ model, mode, prompt, session }, out, signal) {
   // A key in the environment would bill the API instead of the subscription, so the programs don't see it
   const env = { ...process.env };
   for (const k of ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY"]) delete env[k];
+  env.GIT_CEILING_DIRECTORIES = path.dirname(ROOT); // git stops at the workspace, like the Git panel (not a repo around it)
 
   let bin, args, onLine, cleanup = () => {};
   if (kind === "claude-code") {

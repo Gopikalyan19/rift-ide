@@ -31,7 +31,7 @@ export function initAI(root) {
   el = root;
   el.innerHTML = `
     <div class="agent-head">
-      <div class="agent-tab">${icon("MessageSquare", 13)}<span id="chat-title">New Chat</span></div>
+      <div class="agent-tab"><span id="chat-title">New Chat</span></div>
       <div class="head-actions">
         <button class="icon-btn xs" data-act="new" title="New Chat" >${icon("SquarePen", 15)}</button>
         <button class="icon-btn xs" data-act="history" title="Chat History">${icon("Clock", 15)}</button>
@@ -135,14 +135,21 @@ function renderEmpty() {
       </div>`;
     return;
   }
+  const model = MODELS.find((x) => x.id === state.aiModel);
+  const agent = /^(claude-code|codex):/.test(state.aiModel);
   body.innerHTML = `
     <div class="agent-empty">
+      <div class="ae-icon">${modelIcon(state.aiModel, 22)}</div>
       <h3>What should we build?</h3>
-      <p>The agent reads your workspace, edits files and runs commands. You review every change before it's saved.</p>
-      <button class="suggestion" data-act="suggest" data-text="Explain what this file does">${icon("Sparkles", 15)}Explain this file</button>
-      <button class="suggestion" data-act="suggest" data-text="Find bugs in this file and suggest fixes">${icon("Bug", 15)}Find bugs and suggest fixes</button>
-      <button class="suggestion" data-act="suggest" data-text="Add a dark mode toggle to index.html">${icon("Zap", 15)}Add a dark mode toggle</button>
-      <button class="suggestion" data-act="suggest" data-text="Write a README for this project">${icon("FileText", 15)}Write a README</button>
+      <p>${agent
+        ? `<b>${esc(model?.label ?? "")}</b> reads your workspace, edits files and runs commands. It asks before every change.`
+        : `Chat with <b>${esc(model?.label ?? "a model")}</b> about your code. Pick Claude Code or Codex to let it edit files.`}</p>
+      <div class="suggestions">
+        <button class="suggestion" data-act="suggest" data-text="Explain what this file does">${icon("Sparkles", 15)}<span>Explain this file</span></button>
+        <button class="suggestion" data-act="suggest" data-text="Find bugs in this file and suggest fixes">${icon("Bug", 15)}<span>Find bugs and suggest fixes</span></button>
+        <button class="suggestion" data-act="suggest" data-text="Add a dark mode toggle to index.html">${icon("Zap", 15)}<span>Add a dark mode toggle</span></button>
+        <button class="suggestion" data-act="suggest" data-text="Write a README for this project">${icon("FileText", 15)}<span>Write a README</span></button>
+      </div>
     </div>`;
 }
 
@@ -193,11 +200,15 @@ function pickContext(anchor) {
   positionAbove();
 }
 
+/** Claude's spark for Claude models, a terminal for Codex, sparkles for the rest. */
+const modelIcon = (id, size) => (/^claude/.test(id) ? icon("Claude", size) : /^codex|^openai/.test(id) ? icon("Terminal", size) : icon("Sparkles", size));
+
 function renderPills() {
   const m = MODES[state.aiMode] ?? MODES.agent;
   el.querySelector('[data-act="mode"]').innerHTML = `${icon(m.icon, 13)}${m.label}${icon("ChevronDown", 12)}`;
   const model = MODELS.find((x) => x.id === state.aiModel);
-  el.querySelector('[data-act="model"]').innerHTML = `${esc(model?.label ?? "No model")}${icon("ChevronDown", 12)}`;
+  el.querySelector('[data-act="model"]').innerHTML = `${model ? modelIcon(model.id, 13) : ""}${esc(model?.label ?? "No model")}${icon("ChevronDown", 12)}`;
+  if (!started && CONNECTED) renderEmpty(); // the welcome text names the model
 }
 
 function pickMode(anchor) {
@@ -372,10 +383,13 @@ async function loadChat(id) {
   started = true;
   document.getElementById("chat-title").textContent = c.title.length > 28 ? `${c.title.slice(0, 28)}…` : c.title;
   body.innerHTML = transcript.map((x) => x.role === "user"
-    ? `<div class="msg you">${x.ctx?.length ? `<div class="ctx">${x.ctx.map((p) => `<span class="ctx-chip">${fileIcon(p, 12)}${esc(basename(p))}</span>`).join("")}</div>` : ""}${esc(x.text)}</div>`
+    ? youHtml(x.text, x.ctx)
     : `<div class="msg bot"><div class="md answer">${md(x.text)}</div></div>`).join("");
   body.scrollTop = body.scrollHeight;
 }
+
+/** Your message: no whitespace in the template, because the text keeps its own line breaks. */
+const youHtml = (text, ctx = []) => `<div class="msg you">${ctx.length ? `<div class="ctx">${ctx.map((p) => `<span class="ctx-chip">${fileIcon(p, 12)}${esc(basename(p))}</span>`).join("")}</div>` : ""}<div class="you-text">${esc(text)}</div></div>`;
 
 function finish(suffix, error) {
   const { el: out, text: last, all } = streaming;
@@ -420,16 +434,12 @@ async function send() {
     document.getElementById("chat-title").textContent = text.length > 28 ? `${text.slice(0, 28)}…` : text;
   }
   const ctx = contextPaths();
-  body.insertAdjacentHTML("beforeend", `
-    <div class="msg you">
-      ${ctx.length ? `<div class="ctx">${ctx.map((p) => `<span class="ctx-chip">${fileIcon(p, 12)}${esc(basename(p))}</span>`).join("")}</div>` : ""}
-      ${esc(text)}
-    </div>`);
+  body.insertAdjacentHTML("beforeend", youHtml(text, ctx));
   input.value = "";
 
   const mode = MODES[state.aiMode]?.label ?? "Agent";
   const model = MODELS.find((m) => m.id === state.aiModel);
-  body.insertAdjacentHTML("beforeend", `<div class="msg bot"><div class="who">${icon("Sparkles", 13)} ${esc(mode)} · ${esc(model?.label ?? state.aiModel)}</div><div class="md answer"></div></div>`);
+  body.insertAdjacentHTML("beforeend", `<div class="msg bot"><div class="who">${modelIcon(state.aiModel, 13)} ${esc(mode)} · ${esc(model?.label ?? state.aiModel)}</div><div class="md answer"></div></div>`);
   streaming = { el: body.lastElementChild.querySelector(".answer"), text: "", all: "" };
   transcript.push({ role: "user", text, ctx });
   setBusy(true);

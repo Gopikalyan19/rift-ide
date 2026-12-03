@@ -68,13 +68,13 @@ function render() {
   const scroll = root.scrollTop;
   const openEditors = state.tabs.length
     ? state.tabs.map((t) => `
-        <div class="tree-row${t.path === state.active ? " is-active" : ""}" style="padding-left:22px" data-path="${esc(t.path)}" data-open="1" title="${esc(t.path)}">
+        <div class="tree-row${t.path === state.active ? " is-active" : ""}" style="padding-left:26px" data-path="${esc(t.path)}" data-open="1" title="${esc(t.path)}">
           ${t.virtual ? icon(t.virtual.icon, 16, t.virtual.color) : fileIcon(t.path)}
           <span class="tree-name">${esc(tabTitle(t))}</span>
           <span class="tree-desc">${t.virtual ? "" : esc(dirname(t.path))}</span>
           ${isDirty(t) ? `<span class="tree-dirty"></span>` : `<button class="row-close icon-btn xs" data-close="${esc(t.path)}" title="Close">${icon("X", 14)}</button>`}
         </div>`).join("")
-    : `<div class="tree-empty" style="padding:4px 22px">No editors open</div>`;
+    : `<div class="tree-empty" style="padding:4px 26px">No editors open</div>`;
 
   const tree = state.tree.length
     ? state.tree.map((n) => nodeHtml(n, 0)).join("")
@@ -97,12 +97,12 @@ function render() {
 
 function guides(depth) {
   let out = "";
-  for (let i = 1; i <= depth; i++) out += `<span class="guide" style="left:${16 + (i - 1) * INDENT + 8}px"></span>`;
+  for (let i = 1; i <= depth; i++) out += `<span class="guide" style="left:${4 + (i - 1) * INDENT + 8}px"></span>`;
   return out;
 }
 
 function nodeHtml(node, depth) {
-  const pad = `padding-left:${8 + depth * INDENT}px`;
+  const pad = `padding-left:${4 + depth * INDENT}px`;
   if (node.type === "dir") {
     const open = state.expanded.has(node.path);
     const kids = open ? node.children.map((c) => nodeHtml(c, depth + 1)).join("") : "";
