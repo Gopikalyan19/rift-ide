@@ -23,6 +23,9 @@ let started = false;
 let history = []; // [{ role: "user" | "assistant", content }] sent with each message
 let ws = null;
 let streaming = null; // { el, text } of the answer being written
+let session = null; // { model, id }: Claude Code / Codex keep their own conversation; this continues it
+let chatId = crypto.randomUUID(); // this chat in the history (server/.data/chats)
+let transcript = []; // [{ role, text, ctx? }] what's shown, saved for the history
 
 export function initAI(root) {
   el = root;
@@ -82,7 +85,8 @@ function onClick(e) {
   if (!b) return;
   const act = b.dataset.act;
   if (act === "new") newChat();
-  else if (act === "history") toast("Chats aren't saved yet: New Chat starts over");
+  else if (act === "history") openHistory(b);
+  else if (act === "allow" || act === "deny") answer(b, act === "allow");
   else if (act === "retry") loadModels();
   else if (act === "close") document.querySelector('.tb-right [data-toggle="ai"]').click();
   else if (act === "mode") pickMode(b);
@@ -114,8 +118,11 @@ function renderEmpty() {
         ${state.mode === "server"
           ? `<p>The agent runs on a free model you choose. None was found, so messages can't be sent yet. You can still write a draft below.</p>
         <div class="ac-options">
+          <div class="ac-opt"><b>Claude Code</b><span>Your Claude subscription · edits files</span><code>irm https://claude.ai/install.ps1 | iex</code><code>claude auth login</code></div>
+          <div class="ac-opt"><b>Codex</b><span>Your ChatGPT login · edits files</span><code>npm i -g @openai/codex</code><code>codex login</code></div>
           <div class="ac-opt"><b>Ollama</b><span>Local · private · free</span><code>ollama pull qwen2.5-coder:7b</code></div>
           <div class="ac-opt"><b>Gemini, Groq, OpenRouter</b><span>Free tiers · fast</span><code>Put the key in server/.env</code></div>
+          <div class="ac-opt"><b>Claude, OpenAI (Codex)</b><span>Paid API keys</span><code>ANTHROPIC_API_KEY / OPENAI_API_KEY</code></div>
         </div>
         <p style="font-size:12px">Copy <code>server/.env.example</code> to <code>server/.env</code>, fill it in and restart the server.</p>
         <button class="btn" data-act="retry">${icon("RefreshCw", 13)} Check again</button>`
@@ -144,6 +151,9 @@ function newChat() {
   streaming = null; // a late answer to the old chat is dropped
   setBusy(false);
   history = [];
+  session = null;
+  chatId = crypto.randomUUID();
+  transcript = [];
   extraContext = [];
   includeActive = true;
   document.getElementById("chat-title").textContent = "New Chat";
@@ -263,7 +273,9 @@ function connect() {
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (!streaming) return;
-    if (m.type === "token") {
+    if (m.type === "session") session = { model: state.aiModel, id: m.id };
+    else if (m.type === "approval") showApproval(m);
+    else if (m.type === "token") {
       streaming.text += m.d;
       paint();
     } else if (m.type === "done") finish(m.stopped ? "\n\n*Stopped.*" : "");
@@ -288,11 +300,93 @@ function paint() {
 
 const md = (text) => DOMPurify.sanitize(marked.parse(text));
 
+// ───────── approvals: Claude Code asks before each edit and command (server/src/agents.js) ─────────
+const TITLES = { Edit: "Edit file", Write: "Write file", Bash: "Run command", ExitPlanMode: "Approve plan", NotebookEdit: "Edit notebook", WebFetch: "Fetch web page" };
+
+function showApproval(m) {
+  // freeze the text so far; the card goes under it and the answer continues below the card
+  const seg = streaming;
+  if (!seg) return;
+  seg.el.innerHTML = md(seg.text);
+  seg.all += seg.text;
+  const i = m.input ?? {};
+  const lines = (s, kind) => String(s ?? "").split("\n").slice(0, 300).map((l) => `<div class="ap-line ${kind}">${esc(l) || " "}</div>`).join("");
+  const view = m.tool === "Edit" ? `<div class="ap-diff">${lines(i.old_string, "del")}${lines(i.new_string, "add")}</div>`
+    : m.tool === "Write" ? `<div class="ap-diff">${lines(i.content, "add")}</div>`
+    : m.tool === "Bash" ? `<pre class="ap-cmd">${esc(i.command ?? "")}</pre>${i.description ? `<div class="muted">${esc(i.description)}</div>` : ""}`
+    : m.tool === "ExitPlanMode" ? `<div class="md">${md(String(i.plan ?? ""))}</div>`
+    : `<pre class="ap-cmd">${esc(JSON.stringify(i, null, 2))}</pre>`;
+  const target = i.file_path ?? i.notebook_path ?? i.url ?? "";
+  const card = document.createElement("div");
+  card.className = "approval";
+  card.innerHTML = `
+    <div class="ap-head">${icon(m.tool === "Bash" ? "Terminal" : m.tool === "ExitPlanMode" ? "ListChecks" : "Pencil", 14)}
+      <b>${esc(TITLES[m.tool] ?? `Use ${m.tool}`)}</b>${target ? `<span class="muted" title="${esc(target)}">${esc(basename(target))}</span>` : ""}</div>
+    ${view}
+    <div class="ap-actions">
+      <button class="btn" data-act="deny" data-id="${esc(m.id)}">Deny</button>
+      <button class="btn primary" data-act="allow" data-id="${esc(m.id)}">${m.tool === "ExitPlanMode" ? "Approve plan" : "Allow"}</button>
+    </div>`;
+  const answerEl = document.createElement("div");
+  answerEl.className = "md answer";
+  seg.el.after(card, answerEl);
+  if (!seg.text) seg.el.remove();
+  seg.el = answerEl;
+  seg.text = "";
+  card.querySelector(".btn.primary").focus();
+  body.scrollTop = body.scrollHeight;
+}
+
+function answer(btn, allow) {
+  ws?.send(JSON.stringify({ type: "approve", id: btn.dataset.id, allow }));
+  btn.closest(".ap-actions").innerHTML = `<span class="ap-done ${allow ? "ok" : "no"}">${icon(allow ? "Check" : "X", 13)} ${allow ? "Allowed" : "Denied"}</span>`;
+}
+
+// ───────── chat history (server/src/chats.js) ─────────
+function saveChat() {
+  if (state.mode !== "server" || !transcript.length) return;
+  fetch(`/api/chats/${chatId}`, {
+    method: "PUT", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ title: transcript[0].text.slice(0, 80), model: state.aiModel, mode: state.aiMode, session: session?.id ?? null, messages: transcript }),
+  }).catch(() => {});
+}
+
+async function openHistory(anchor) {
+  if (state.mode !== "server") return toast("Chat history needs the Rift backend");
+  const chats = await fetch("/api/chats").then((r) => (r.ok ? r.json() : []), () => []);
+  if (!chats.length) return toast("No saved chats yet");
+  const r = anchor.getBoundingClientRect();
+  const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`; };
+  showMenu(r.left, r.bottom + 4, chats.map((c) => ({ label: `${c.title}  ·  ${ago(c.updated)}`, checked: c.id === chatId, run: () => loadChat(c.id) })));
+}
+
+async function loadChat(id) {
+  const c = await fetch(`/api/chats/${id}`).then((r) => (r.ok ? r.json() : null), () => null);
+  if (!c) return toast("Couldn't open that chat", true);
+  newChat();
+  chatId = c.id;
+  transcript = c.messages ?? [];
+  history = transcript.map((x) => ({ role: x.role, content: x.text }));
+  session = c.session ? { model: c.model, id: c.session } : null;
+  if (MODELS.some((m) => m.id === c.model)) { state.aiModel = c.model; renderPills(); }
+  started = true;
+  document.getElementById("chat-title").textContent = c.title.length > 28 ? `${c.title.slice(0, 28)}…` : c.title;
+  body.innerHTML = transcript.map((x) => x.role === "user"
+    ? `<div class="msg you">${x.ctx?.length ? `<div class="ctx">${x.ctx.map((p) => `<span class="ctx-chip">${fileIcon(p, 12)}${esc(basename(p))}</span>`).join("")}</div>` : ""}${esc(x.text)}</div>`
+    : `<div class="msg bot"><div class="md answer">${md(x.text)}</div></div>`).join("");
+  body.scrollTop = body.scrollHeight;
+}
+
 function finish(suffix, error) {
-  const { el: out, text } = streaming;
+  const { el: out, text: last, all } = streaming;
+  const text = all + last;
   streaming = null;
   if (text) history.push({ role: "assistant", content: text });
-  out.innerHTML = md(text + suffix) + (error ? `<div class="msg-error">${esc(error)}</div>` : "");
+  if (text || error) transcript.push({ role: "assistant", text: text + (error ? `\n\n*Error: ${error}*` : "") });
+  saveChat();
+  if (!out.isConnected) return setBusy(false);
+  // only the part after the last approval card is still open; earlier parts are already painted
+  out.innerHTML = md(last + suffix) + (error ? `<div class="msg-error">${esc(error)}</div>` : "");
   out.querySelectorAll("pre").forEach((pre) => pre.insertAdjacentHTML("afterbegin", `<button class="copy-btn" data-copy title="Copy">${icon("Copy", 13)}</button>`));
   out.querySelectorAll("a[href]").forEach((a) => ((a.target = "_blank"), (a.rel = "noopener")));
   setBusy(false);
@@ -336,7 +430,8 @@ async function send() {
   const mode = MODES[state.aiMode]?.label ?? "Agent";
   const model = MODELS.find((m) => m.id === state.aiModel);
   body.insertAdjacentHTML("beforeend", `<div class="msg bot"><div class="who">${icon("Sparkles", 13)} ${esc(mode)} · ${esc(model?.label ?? state.aiModel)}</div><div class="md answer"></div></div>`);
-  streaming = { el: body.lastElementChild.querySelector(".answer"), text: "" };
+  streaming = { el: body.lastElementChild.querySelector(".answer"), text: "", all: "" };
+  transcript.push({ role: "user", text, ctx });
   setBusy(true);
   paint();
   body.scrollTop = body.scrollHeight;
@@ -345,7 +440,8 @@ async function send() {
   const files = await contextText(ctx);
   history.push({ role: "user", content: files ? `${files}\n\n${text}` : text });
   const socket = connect();
-  const go = () => socket.send(JSON.stringify({ type: "chat", model: state.aiModel, mode: state.aiMode, messages: history }));
+  const resume = session?.model === state.aiModel ? session.id : undefined; // a different agent starts fresh
+  const go = () => socket.send(JSON.stringify({ type: "chat", model: state.aiModel, mode: state.aiMode, messages: history, session: resume }));
   socket.readyState === 1 ? go() : socket.addEventListener("open", go, { once: true });
 }
 

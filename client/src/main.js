@@ -115,6 +115,16 @@ function registerCommands() {
     { id: "view.problems", title: "Problems", icon: "CircleX", keys: "Ctrl+Shift+M", run: () => setPanelTab("problems") },
     { id: "view.preview", title: "Open Preview to the Side", icon: "Columns2", keys: "Ctrl+Shift+V", run: () => toggle("preview") },
     { id: "view.ai", title: "Toggle Agent", icon: "Sparkles", keys: "Ctrl+Shift+A", run: () => toggle("ai") },
+    {
+      id: "ai.claude", title: "Open in Claude Code", icon: "Claude", keys: "Ctrl+Escape",
+      run: () => { // like the VS Code extension's button: the Agent panel, on Claude Code
+        state.aiModel = "claude-code:default";
+        saveLayout();
+        if (!state.showAI) toggle("ai");
+        emit("settings");
+        document.querySelector("#ai textarea")?.focus();
+      },
+    },
     { id: "panel.maximize", title: "Maximize Panel Size", icon: "ChevronUp", checked: () => state.panelMax, run: () => toggleMaximizePanel() },
     { id: "panel.clear", title: "Clear Panel", icon: "Eraser", run: () => (state.panelTab === "output" ? clearOutput() : clearTerminal()) },
 

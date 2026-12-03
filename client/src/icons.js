@@ -20,7 +20,15 @@ const ICONS = {
   Warning: TriangleExclamationPoint, Undo2, X, Zap,
 };
 
+// Claude's orange spark (not in Lucide): rays from the centre
+const CLAUDE_RAYS = [0, 40, 80, 120, 160, 200, 240, 280, 320].map((a, i) => {
+  const r = (a * Math.PI) / 180, len = i % 2 ? 8.5 : 10.5;
+  return `M12 12L${(12 + len * Math.sin(r)).toFixed(2)} ${(12 - len * Math.cos(r)).toFixed(2)}`;
+}).join("");
+
 export function icon(name, size = 16, color) {
+  if (name === "Claude")
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="flex-shrink:0" fill="none" stroke="${color ?? "#d97757"}" stroke-width="2.6" stroke-linecap="round"><path d="${CLAUDE_RAYS}"/></svg>`;
   const node = ICONS[name];
   if (!node) return "";
   const svg = createElement(node, { width: size, height: size, "stroke-width": 1.6 });

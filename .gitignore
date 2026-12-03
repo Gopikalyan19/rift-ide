@@ -18,3 +18,6 @@ Thumbs.db
 
 # your projects (Rift backend workspace)
 workspace/
+
+# Rift backend data (chat history)
+server/.data/
