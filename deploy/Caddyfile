@@ -1,0 +1,12 @@
+# HTTPS in front of Rift. Caddy gets a free Let's Encrypt certificate for $DOMAIN and renews it by itself.
+# WebSockets (terminal, agents, autocomplete) pass straight through.
+{$DOMAIN} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+	reverse_proxy rift:4000
+}

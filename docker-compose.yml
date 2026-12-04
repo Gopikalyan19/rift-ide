@@ -1,0 +1,44 @@
+# Rift on a server with HTTPS. Put DOMAIN and RIFT_TOKEN in a .env file next to this one (see deploy/README-oracle.md),
+# then: docker compose up -d --build
+services:
+  rift:
+    build: .
+    restart: unless-stopped
+    environment:
+      # the password for every device; required, because on a server nobody counts as "this computer"
+      RIFT_TOKEN: ${RIFT_TOKEN:?Set RIFT_TOKEN in .env (openssl rand -base64 32)}
+      # optional: who the Git panel commits as
+      GIT_AUTHOR_NAME: ${GIT_NAME:-Rift}
+      GIT_AUTHOR_EMAIL: ${GIT_EMAIL:-rift@localhost}
+      GIT_COMMITTER_NAME: ${GIT_NAME:-Rift}
+      GIT_COMMITTER_EMAIL: ${GIT_EMAIL:-rift@localhost}
+    env_file:
+      - path: server/.env # optional API keys (Gemini, Claude, OpenAI…), see server/.env.example
+        required: false
+    volumes:
+      - workspace:/data/workspace # your projects
+      - rift-data:/app/server/.data # chats, checkpoints
+      - home:/home/node # Claude Code and other sign-ins, shell history, git/ssh config
+    expose:
+      - "4000" # only Caddy reaches it; nothing is published directly
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [rift]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env (for example 129-146-10-20.sslip.io)}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data # the HTTPS certificate
+      - caddy-config:/config
+
+volumes:
+  workspace:
+  rift-data:
+  home:
+  caddy-data:
+  caddy-config:

@@ -5,7 +5,7 @@ import http from "node:http";
 import express from "express";
 
 process.env.RIFT_TOKEN = "test-token-1234567890";
-const { requireAuth, login, logout, session, mayUpgrade, TOKEN } = await import("../src/auth.js");
+const { requireAuth, login, logout, session, mayUpgrade, access, TOKEN } = await import("../src/auth.js");
 
 let server, base;
 before(async () => {
@@ -15,6 +15,7 @@ before(async () => {
   app.post("/api/login", login);
   app.post("/api/logout", logout);
   app.get("/api/session", session);
+  app.get("/api/access", access);
   app.get("/api/fs/tree", (_req, res) => res.json(["secret.txt"]));
   app.get("/preview/3000/", (_req, res) => res.send("app"));
   app.get("/", (_req, res) => res.send("<html>shell</html>"));
@@ -49,6 +50,14 @@ test("a wrong token is refused; the right one gives a cookie that works", async 
   const jar = cookie.split(";")[0];
   assert.equal((await phone("/api/fs/tree", { headers: { cookie: jar } })).status, 200);
   assert.deepEqual(await (await phone("/api/session", { headers: { cookie: jar } })).json(), { trusted: true, local: false });
+});
+
+test("the token and addresses (Connect Your Phone) only for this computer or a logged-in device", async () => {
+  assert.equal((await phone("/api/access")).status, 401);
+  const jar = `rift_token=${TOKEN}`;
+  const res = await phone("/api/access", { headers: { cookie: jar } });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).token, TOKEN);
 });
 
 test("sockets: logged-in devices from this site only", () => {

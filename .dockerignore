@@ -1,0 +1,12 @@
+# never send these into the image: Windows-built packages, build output, secrets, your projects, Rift's data
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+server/.data
+workspace
+.git
+.vscode
+.idea
+*.log

@@ -114,6 +114,12 @@ then a letter), ^C and the arrows in the terminal.
 Anyone with the token can use Rift as you. Only share it with your own devices. Use **Log Out of This Device** in the
 command palette to sign a device out.
 
+### Host it on a server (free, always on)
+
+To use Rift without keeping your computer on, run it on a free Oracle Cloud server with HTTPS:
+`docker compose up -d --build` after a short setup. The step-by-step guide is in
+[deploy/README-oracle.md](deploy/README-oracle.md). The server also serves the frontend, so no separate frontend host is needed.
+
 ### Good to know
 
 | Feature | Works in |

@@ -106,9 +106,10 @@ export function logout(req, res) {
 /** GET /api/session → { trusted, local }: is this browser in, and is it this computer? */
 export const session = (req, res) => res.json({ trusted: isTrusted(req), local: isFromThisComputer(req) });
 
-/** GET /api/access (this computer only): the token and the addresses a phone can use. */
+/** GET /api/access: the token and the addresses a phone can use. For this computer or a logged-in device
+ *  (on a hosted server nobody is "this computer"; a logged-in browser already knows the token anyway). */
 export function access(req, res) {
-  if (!isFromThisComputer(req)) return res.status(403).json({ error: "Only on the computer running Rift" });
+  if (!isTrusted(req)) return res.status(401).json({ error: "Log in first", login: true });
   const addresses = [];
   for (const [name, list] of Object.entries(os.networkInterfaces())) {
     for (const a of list ?? []) {

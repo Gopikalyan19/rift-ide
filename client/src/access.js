@@ -46,8 +46,9 @@ export function showLogin() {
     <form class="login-card">
       <div class="login-mark">${logo(28)}</div>
       <h1>Log in to Rift</h1>
-      <p>This device needs the access token from the computer running Rift. On that computer open <b>Connect your phone</b>
-        (the person icon at the bottom left), then scan the QR code, or type the token here.</p>
+      <p>This device needs Rift's access token. On a device that's already in, open <b>Connect Your Phone</b> (the person
+        icon at the bottom left) and scan the QR code, or type the token here. On a hosted server it's the
+        <code>RIFT_TOKEN</code> you set when deploying.</p>
       <label class="field login-field">${icon("Lock", 15)}<input name="token" type="password" placeholder="Access token" autocomplete="current-password" autocapitalize="off" spellcheck="false" required /></label>
       <p class="login-error" role="alert"></p>
       <button class="btn primary login-go" type="submit">Log in</button>
@@ -87,14 +88,16 @@ function qrSvg(text) {
 
 export async function openConnectPhone() {
   const res = await fetch("/api/access").catch(() => null);
-  if (!res?.ok) return toast(res?.status === 403 ? "Open this on the computer running Rift" : "Needs the Rift backend", true);
+  if (!res?.ok) return toast("Needs the Rift backend", true);
   const { token, addresses, hostname } = await res.json();
   const port = location.port ? `:${location.port}` : "";
   const proto = location.protocol;
   // Tailscale's name works from anywhere; its IP and the Wi-Fi address need the same network
+  const here = !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname); // a hosted server: its own address first
   const options = [
+    ...(here ? [{ label: location.protocol === "https:" ? "This server (HTTPS)" : "This address", url: location.origin }] : []),
     ...addresses.filter((a) => a.kind === "tailscale").map((a) => ({ label: "Tailscale (from anywhere)", url: `${proto}//${a.address}${port}` })),
-    ...addresses.filter((a) => a.kind === "wifi").map((a) => ({ label: `Same Wi-Fi · ${a.name}`, url: `${proto}//${a.address}${port}` })),
+    ...(here ? [] : addresses.filter((a) => a.kind === "wifi").map((a) => ({ label: `Same Wi-Fi · ${a.name}`, url: `${proto}//${a.address}${port}` }))),
   ];
   if (!options.length) return toast("No network address found. Connect this computer to Wi-Fi or Tailscale first.", true);
   let pick = 0;
@@ -133,5 +136,5 @@ export async function openConnectPhone() {
 export function accountItems() {
   return state.local
     ? [{ label: "This computer · full access", disabled: true }, "-", { label: "Connect Your Phone…", run: () => openConnectPhone() }]
-    : [{ label: "Logged in with the access token", disabled: true }, "-", { label: "Log Out of This Device", run: () => logOut() }];
+    : [{ label: "Logged in with the access token", disabled: true }, "-", { label: "Connect Your Phone…", run: () => openConnectPhone() }, { label: "Log Out of This Device", run: () => logOut() }];
 }

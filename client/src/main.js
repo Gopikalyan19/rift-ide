@@ -207,7 +207,7 @@ function registerCommands() {
     {
       id: "menu.account", hidden: true, run: () => menuAt('[data-command="menu.account"]', accountItems(), true),
     },
-    { id: "access.connect", title: "Connect Your Phone…", icon: "Smartphone", when: () => state.server && state.local, disabledHint: "Open Rift on the computer running it", run: () => openConnectPhone() },
+    { id: "access.connect", title: "Connect Your Phone…", icon: "Smartphone", when: () => state.server, disabledHint: "Needs the Rift backend", run: () => openConnectPhone() },
     { id: "access.logout", title: "Log Out of This Device", icon: "LogOut", when: () => state.server && !state.local, disabledHint: "This computer never needs a login", run: () => logOut() },
 
     // ── help
