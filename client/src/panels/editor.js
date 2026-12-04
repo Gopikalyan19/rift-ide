@@ -17,6 +17,7 @@ import { editorThemeFor } from "../editorTheme.js";
 import { initWelcome } from "./welcome.js";
 import { renderViewer } from "./viewer.js";
 import { isEnabled, languageExtensionFor } from "../extensions.js";
+import { lspExtension } from "../lsp.js";
 
 let view;
 let welcome;
@@ -80,6 +81,7 @@ function extensionsFor(path) {
     EditorState.tabSize.of(2),
     wrap.of(wrapExt()),
     flashField,
+    lspExtension(path), // language server: completion, hover, errors, F12 (lsp.js)
     EditorView.contentAttributes.of({ autocapitalize: "off", autocorrect: "off", spellcheck: "false" }),
     EditorView.updateListener.of((u) => {
       if (u.docChanged) updateContent(path, u.state.doc.toString());

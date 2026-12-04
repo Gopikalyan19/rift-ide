@@ -1137,3 +1137,13 @@ body.panel-max .bottom-panel { flex: 1; height: auto; }
 .agy-inline .agy-logo svg { width: 36px; height: 36px; }
 .agy-inline h3 { font-size: 17px; }
 .agy-ready { display: flex; align-items: center; gap: 6px; color: var(--success) !important; }
+
+/* Language servers: hover info and completion docs, compact like VS Code's */
+.cm-tooltip.cm-tooltip-hover { max-width: min(560px, 90vw); }
+.lsp-hover.md, .lsp-doc { padding: 6px 10px; max-height: 320px; overflow: auto; font-size: 12.5px; line-height: 1.5; }
+.lsp-hover.md > :first-child, .lsp-doc > :first-child { margin-top: 0; }
+.lsp-hover.md > :last-child, .lsp-doc > :last-child { margin-bottom: 0; }
+.lsp-hover.md p, .lsp-doc p { margin: 6px 0; }
+.lsp-hover.md pre, .lsp-doc pre { margin: 0 0 6px; padding: 0; background: none; border: 0; font-size: 12px; white-space: pre-wrap; }
+.lsp-hover.md hr, .lsp-doc hr { margin: 6px 0; border: 0; border-top: 1px solid var(--border); }
+.cm-tooltip-hover .cm-diagnostic { padding: 4px 10px 4px 8px; font-size: 12.5px; }

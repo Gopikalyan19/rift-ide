@@ -16,7 +16,7 @@ Cursor and Antigravity work inside, and to code comfortably from a laptop **or**
 Everything is free and open source.
 
 > **Status:** the frontend works on its own (demo workspace, real folders on your device, live server).
-> The Node backend works too: real files, terminal, Run, Git and AI agents that edit files with approval and undo. Next are language servers. See the [roadmap](#roadmap).
+> The Node backend works too: real files, terminal, Run, Git and AI agents that edit files with approval and undo. Language servers give autocomplete and errors; next is the debugger. See the [roadmap](#roadmap).
 
 ## Features
 
@@ -30,7 +30,8 @@ Everything is free and open source.
 - CodeMirror 6 with a custom theme, multi-tab editing, per-tab undo history
 - Syntax highlighting for HTML, CSS, JavaScript/TypeScript, JSON, Markdown and Python
 - Find and replace, go to line, multi-cursor (`Ctrl+D`), auto save
-- Problems panel (JSON syntax errors) and an Output log
+- **Language servers** (with the backend): autocomplete, hover info, red error underlines and **Go to Definition** (F12 / Ctrl+click) for JavaScript/TypeScript (TypeScript 7), Python (Pyright), HTML, CSS and JSON
+- Problems panel (every language server's errors and warnings) and an Output log
 
 **Files and workspaces**
 - **Demo workspace:** sample files stored in the browser, so you can try Rift with no setup
@@ -160,7 +161,7 @@ Vite prints two addresses:
 | ✅ | Run and watch | Run/Stop with app preview, file viewers (images, PDF, media, CSV), auto-refresh on disk changes (steps 5–7) |
 | ✅ | Git | Changes, diffs, stage, commit, branches, recent commits; push/pull in the terminal (step 9) |
 | ✅ | AI agent | Claude Code and Codex agents (your subscriptions), streaming chat with Claude, OpenAI, Gemini, Groq, OpenRouter or Ollama (step 10), and file edits with diff review and undo for every model (step 11) |
-| ⬜ | Language servers and debugger | Autocomplete, errors, breakpoints (steps 12–13) |
+| 🟡 | Language servers and debugger | ✅ Autocomplete, hover, errors and go to definition for JS/TS, Python, HTML, CSS, JSON (step 12) · ⬜ breakpoints (step 13) |
 | ⬜ | Phone access and plugins | Login token, HTTPS via Tailscale, PWA, plugin system (steps 14–15) |
 
 ## Documentation

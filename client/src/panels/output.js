@@ -4,6 +4,7 @@ import { isEnabled } from "../extensions.js";
 import { icon, fileIcon } from "../icons.js";
 import { esc, basename, dirname, debounce } from "../ui.js";
 import { openFile } from "../files.js";
+import { lspProblems, lspCovers } from "../lsp.js";
 
 let outputEl, problemsEl;
 const lines = [];
@@ -25,6 +26,7 @@ export function initOutput(outEl, probEl) {
   on("tabs", check);
   on("tree", check);
   on("extensions", check);
+  on("lsp-diagnostics", check);
 
   problemsEl.addEventListener("click", (e) => {
     const row = e.target.closest("[data-path]");
@@ -46,12 +48,12 @@ export function clearOutput() {
   outputEl.innerHTML = "";
 }
 
-/** Find JSON syntax errors in open tabs (the only checker until language servers arrive in step 12). */
+/** Problems: language-server errors (lsp.js), plus a quick JSON check for files no server covers (demo / folder mode). */
 function checkProblems() {
   const problems = [];
   for (const tab of state.tabs) {
     if (!isEnabled("lang-json")) break; // JSON extension disabled: no checking
-    if (!/\.json$/i.test(tab.path) || !tab.content.trim()) continue;
+    if (!/\.json$/i.test(tab.path) || !tab.content.trim() || lspCovers(tab.path)) continue;
     try {
       JSON.parse(tab.content);
     } catch (e) {
@@ -60,7 +62,7 @@ function checkProblems() {
       problems.push({ path: tab.path, line, severity: "error", message: e.message.replace(/^JSON\.parse: /, "") });
     }
   }
-  state.problems = problems;
+  state.problems = [...problems, ...lspProblems()];
   emit("problems");
   renderProblems();
 }
@@ -80,7 +82,7 @@ function renderProblems() {
         <span>${esc(basename(path))}</span><span class="loc">${esc(dirname(path))}</span><span class="badge">${list.length}</span></button>
       ${list.map((p) => `
         <button class="problem" style="padding-left:44px" data-path="${esc(path)}" data-line="${p.line ?? ""}">
-          ${icon("CircleX", 14, "var(--danger)")}<span>${esc(p.message)}</span>${p.line ? `<span class="loc">[Ln ${p.line}]</span>` : ""}
+          ${p.severity === "warning" ? icon("Warning", 14, "var(--warn)") : p.severity === "info" ? icon("Info", 14, "var(--accent-fg)") : icon("CircleX", 14, "var(--danger)")}<span>${esc(p.message)}</span>${p.source ? `<span class="loc">${esc(p.source)}</span>` : ""}${p.line ? `<span class="loc">[Ln ${p.line}${p.col ? `, Col ${p.col}` : ""}]</span>` : ""}
         </button>`).join("")}`)
     .join("");
 }

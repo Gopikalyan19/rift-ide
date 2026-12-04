@@ -4,6 +4,17 @@ import pty from "@lydell/node-pty";
 import { WebSocketServer } from "ws";
 import { ROOT } from "./config.js";
 
+// node-pty on Windows: closing a terminal right after it opened makes its cleanup read a process list that
+// isn't there yet, and that error would take the whole server down. Ignore only that one; anything else still stops.
+process.on("uncaughtException", (err) => {
+  if (/windowsPtyAgent/.test(err?.stack ?? "") && /forEach/.test(err?.message ?? "")) {
+    console.warn("Ignored a node-pty cleanup error after a terminal closed quickly.");
+    return;
+  }
+  console.error(err);
+  process.exit(1);
+});
+
 const SHELL = process.env.RIFT_SHELL ?? (process.platform === "win32" ? "powershell.exe" : process.env.SHELL ?? "bash");
 const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 

@@ -13,6 +13,7 @@ import { agentWss, listModels } from "./ai.js";
 import { permissionRoute, claudeStatus, claudeLogin, claudeLoginCode, claudeLoginCancel, claudeLogout } from "./agents.js";
 import { agyStatus, agyLogin, agyLoginCancel } from "./antigravity.js";
 import { chatsRouter } from "./chats.js";
+import { lspWss } from "./lsp.js";
 import { checkpointsRouter } from "./checkpoints.js";
 
 const IGNORED = new Set(["node_modules", ".git", "dist"]);
@@ -133,7 +134,8 @@ const server = http.createServer(app);
 watchWorkspace();
 const sockets = { "/ws/terminal": terminalWss, "/ws/run": run.runWss, "/ws/events": eventsWss, "/ws/agent": agentWss };
 server.on("upgrade", (req, socket, head) => {
-  const wss = sockets[new URL(req.url, "http://x").pathname];
+  const pathname = new URL(req.url, "http://x").pathname;
+  const wss = pathname.startsWith("/ws/lsp/") ? lspWss : sockets[pathname]; // /ws/lsp/<language>
   if (!wss) return socket.destroy();
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
 });

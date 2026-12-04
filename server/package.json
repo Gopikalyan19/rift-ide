@@ -12,6 +12,9 @@
     "@anthropic-ai/sdk": "^1.16.0",
     "@lydell/node-pty": "^1.2.0-beta.18",
     "express": "^5.3.0",
+    "pyright": "^1.1.414",
+    "typescript": "^7.0.2",
+    "vscode-langservers-extracted": "^4.10.0",
     "ws": "^8.23.1"
   }
 }
