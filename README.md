@@ -118,7 +118,8 @@ command palette to sign a device out.
 
 To use Rift without keeping your computer on, run it on a free Oracle Cloud server with HTTPS:
 `docker compose up -d --build` after a short setup. The step-by-step guide is in
-[deploy/README-oracle.md](deploy/README-oracle.md). The server also serves the frontend, so no separate frontend host is needed.
+[deploy/README-oracle.md](deploy/README-oracle.md). **No credit card?** Use Render's free plan instead: [deploy/README-render.md](deploy/README-render.md)
+(it sleeps when idle and wipes its disk, so your project lives on GitHub). The server also serves the frontend, so no separate frontend host is needed.
 
 ### Good to know
 

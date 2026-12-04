@@ -21,6 +21,8 @@ COPY server/package.json server/package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY server/ ./
 COPY --from=client /app/client/dist /app/client/dist
+COPY deploy/start.sh /app/start.sh
+RUN sed -i 's/\r$//' /app/start.sh && chmod +x /app/start.sh # Windows line endings would break the script
 
 # your projects and Rift's own data (chats, checkpoints, the access token) live in volumes, not in the image
 RUN mkdir -p /data/workspace /app/server/.data && chown -R node:node /data /app/server/.data /home/node
@@ -33,4 +35,5 @@ ENV PATH="/home/node/.local/bin:${PATH}"
 
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=4000 WORKSPACE=/data/workspace RIFT_SHELL=bash
 EXPOSE 4000
-CMD ["node", "src/index.js"]
+# clones WORKSPACE_REPO into an empty workspace (hosts that wipe the disk), sets up git push, then starts Rift
+CMD ["/app/start.sh"]

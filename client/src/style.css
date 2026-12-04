@@ -1175,3 +1175,4 @@ body.panel-max .bottom-panel { flex: 1; height: auto; }
 .connect-row code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 12px; color: var(--text-strong); }
 .dialog .connect-note { margin-top: 10px; font-size: 12px; color: var(--text-3); }
 .connect-note a { color: var(--accent-fg); }
+.w-note.w-warn > svg { color: var(--warn); }

@@ -22,7 +22,11 @@ export async function initApi() {
     const res = await fetch("/api/info", { signal: AbortSignal.timeout(4000) });
     const isJson = (res.headers.get("content-type") ?? "").includes("application/json");
     state.server = res.ok && isJson;
-    if (state.server) state.serverRoot = (await res.json()).root ?? "";
+    if (state.server) {
+      const info = await res.json();
+      state.serverRoot = info.root ?? "";
+      state.ephemeral = !!info.ephemeral;
+    }
   } catch {
     state.server = false;
   }

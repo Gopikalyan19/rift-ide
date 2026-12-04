@@ -63,7 +63,8 @@ app.post("/api/logout", logout);
 app.get("/api/session", session);
 app.get("/api/access", access); // the token and addresses for "Connect your phone" (this computer only)
 
-app.get("/api/info", (_req, res) => res.json({ name: "rift-server", version: "0.1.0", root: ROOT }));
+// ephemeral: the host wipes the disk on restart (Render's free plan); the app warns to push changes to GitHub
+app.get("/api/info", (_req, res) => res.json({ name: "rift-server", version: "0.1.0", root: ROOT, ephemeral: process.env.RIFT_EPHEMERAL === "1" }));
 
 app.get("/api/fs/tree", async (_req, res) => res.json(await tree(ROOT)));
 

@@ -251,6 +251,7 @@ function render() {
       <div class="w-hello">
         <h1>${greeting()}</h1>
         <p>${recentFiles.length ? "Pick up where you left off, or start something new." : "Open a folder, start a file, or describe what you want to build."}</p>
+        ${state.ephemeral ? `<p class="w-note w-warn">${icon("Warning", 13)} This server's files are deleted when it sleeps or restarts. Commit and push your changes to GitHub (Source Control or <code>git push</code> in the terminal).</p>` : ""}
         ${state.mode === "demo" ? `<p class="w-note">${icon("Info", 13)} Demo files live only in this browser. <button data-command="file.downloadZip">Download a backup</button> or <button data-command="file.openFolder">open a real folder</button>.</p>` : ""}
       </div>
 

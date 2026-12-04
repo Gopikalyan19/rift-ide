@@ -1,0 +1,27 @@
+# Render Blueprint: Rift on Render's free plan (deploy/README-render.md). New → Blueprint → pick this repository.
+# Free plan: 512 MB memory, sleeps after 15 minutes without visitors, and the disk is wiped on every restart,
+# so your project lives on GitHub (WORKSPACE_REPO) and you push your changes.
+services:
+  - type: web
+    name: rift
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/session
+    envVars:
+      - key: RIFT_TOKEN # the password every device logs in with; Render makes a random one (see Environment)
+        generateValue: true
+      - key: RIFT_EPHEMERAL # tells Rift to warn that files here disappear when the server sleeps
+        value: "1"
+      - key: NODE_OPTIONS
+        value: "--max-old-space-size=256" # leave room for the language servers in 512 MB
+      - key: WORKSPACE_REPO # your project's git URL, cloned on every start, e.g. https://github.com/you/project.git
+        sync: false
+      - key: GITHUB_TOKEN # lets the terminal and Git panel push to GitHub
+        sync: false
+      - key: GIT_NAME
+        sync: false
+      - key: GIT_EMAIL
+        sync: false
+      - key: GEMINI_API_KEY # optional: a free API model for the Agent panel
+        sync: false
