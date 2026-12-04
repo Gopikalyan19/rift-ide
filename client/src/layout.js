@@ -32,6 +32,9 @@ export function initLayout() {
   } catch { /* ignore */ }
 
   document.querySelectorAll("[data-nav]").forEach((b) => b.addEventListener("click", () => showPanel(b.dataset.nav)));
+  // phone bar badges: unsaved files on Code, errors on Terminal, a dot on Agent while it works
+  for (const ev of ["tabs", "problems", "agent-busy"]) on(ev, navBadges);
+  navBadges();
   document.querySelectorAll("[data-toggle]").forEach((b) => b.addEventListener("click", () => toggle(b.dataset.toggle)));
   document.querySelectorAll("[data-activity]").forEach((b) => b.addEventListener("click", () => activity(b.dataset.activity)));
   document.querySelectorAll("[data-panel-tab]").forEach((b) => b.addEventListener("click", () => setPanelTab(b.dataset.panelTab)));
@@ -214,4 +217,18 @@ function initResizers() {
       handle.addEventListener("pointercancel", up);
     });
   });
+}
+
+function navBadges() {
+  const set = (nav, text, kind) => {
+    const b = document.querySelector(`[data-nav="${nav}"] .nav-badge`);
+    if (!b) return;
+    b.textContent = text;
+    b.className = `nav-badge${kind ? ` ${kind}` : ""}`;
+  };
+  const unsaved = state.tabs.filter((t) => t.content !== t.saved).length;
+  const errors = state.problems.filter((p) => p.severity === "error").length;
+  set("editor", unsaved ? String(unsaved) : "", unsaved ? "count" : "");
+  set("terminal", errors ? String(errors) : "", errors ? "count error" : "");
+  set("ai", "", state.aiBusy ? "dot busy" : "");
 }

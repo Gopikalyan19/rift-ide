@@ -16,7 +16,7 @@ Cursor and Antigravity work inside, and to code comfortably from a laptop **or**
 Everything is free and open source.
 
 > **Status:** the frontend works on its own (demo workspace, real folders on your device, live server).
-> The Node backend works too: real files, terminal, Run, Git and AI chat. Next is the agent that edits files. See the [roadmap](#roadmap).
+> The Node backend works too: real files, terminal, Run, Git and AI agents that edit files with approval and undo. Next are language servers. See the [roadmap](#roadmap).
 
 ## Features
 
@@ -78,7 +78,9 @@ Vite prints two addresses:
 
 **Claude Code and Codex:** install the official tools and sign in with your own subscription (`claude auth login`, `codex login`); they then appear first in the Agent panel's model picker and work in your workspace, like the VS Code extensions. Ask and Plan are read-only; Agent edits files. Claude Code asks before every edit (shown as a diff) and command, with Allow / Deny in the panel; Claude Code is found automatically if the VS Code extension is installed. Chats are saved in `server/.data/chats` and reopen from the History button, continuing the same Claude Code / Codex session. Before every agent turn Rift takes a checkpoint (a hidden git repo in `server/.data/checkpoints`, separate from your project's own Git); afterwards the answer lists the files that changed, each opens as a diff, and **Undo** / **Redo** put the files back. **Auto** mode lets the agent edit and run commands without asking (every turn is still checkpointed), **Always allow** on an approval card stops the questions for that tool in the chat, and **Auto-commit** (in the mode menu) commits just the files the agent changed after each answer.
 
-**AI models:** copy `server/.env.example` to `server/.env` and add a key: Claude (`ANTHROPIC_API_KEY`), OpenAI / Codex (`OPENAI_API_KEY`), or a free one (Gemini, Groq, OpenRouter). Or install [Ollama](https://ollama.com) and run `ollama pull qwen2.5-coder:7b`. Restart the server and pick the model in the Agent panel.
+**Antigravity (Gemini):** install the Antigravity IDE and sign in with your Google account; Rift finds its `agy` program and lists **Antigravity** under Agents (the ✦ button beside the Claude one opens it). It works like Claude Code: approvals with diffs for every edit and command, checkpoints and Undo, Auto and Plan modes.
+
+**AI models:** copy `server/.env.example` to `server/.env` and add a key: Claude (`ANTHROPIC_API_KEY`), OpenAI / Codex (`OPENAI_API_KEY`), or a free one (Gemini, Groq, OpenRouter). Or install [Ollama](https://ollama.com) and run `ollama pull qwen2.5-coder:7b`. Restart the server and pick the model in the Agent panel. These models get Rift's own tools: they list, read and search your files in every mode, and in **Agent** mode edit, create and delete files, each change shown as a diff for Allow / Deny (Auto mode skips the questions). Every turn is checkpointed, so **Undo** works like it does for Claude Code. Models that can't call tools (some small Ollama models) fall back to plain chat.
 
 **Production build:** `npm run build` (output in `client/dist`), then `npm run preview` to try it.
 
@@ -157,7 +159,7 @@ Vite prints two addresses:
 | ✅ | Terminal | Real shell (PowerShell / bash) in the Panel via node-pty; this computer only until login (step 4) |
 | ✅ | Run and watch | Run/Stop with app preview, file viewers (images, PDF, media, CSV), auto-refresh on disk changes (steps 5–7) |
 | ✅ | Git | Changes, diffs, stage, commit, branches, recent commits; push/pull in the terminal (step 9) |
-| 🟡 | AI agent | ✅ Claude Code and Codex agents (your subscriptions), streaming chat with Claude, OpenAI, Gemini, Groq, OpenRouter or Ollama (step 10) · ⬜ file edits with diff review and undo (step 11) |
+| ✅ | AI agent | Claude Code and Codex agents (your subscriptions), streaming chat with Claude, OpenAI, Gemini, Groq, OpenRouter or Ollama (step 10), and file edits with diff review and undo for every model (step 11) |
 | ⬜ | Language servers and debugger | Autocomplete, errors, breakpoints (steps 12–13) |
 | ⬜ | Phone access and plugins | Login token, HTTPS via Tailscale, PWA, plugin system (steps 14–15) |
 

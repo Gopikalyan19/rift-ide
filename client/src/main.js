@@ -130,6 +130,16 @@ function registerCommands() {
         document.querySelector("#ai textarea")?.focus();
       },
     },
+    {
+      id: "ai.antigravity", title: "Open in Antigravity", icon: "Antigravity",
+      run: () => { // same as the Claude button, on Antigravity (Gemini) when it's installed
+        state.aiModel = "antigravity:default";
+        saveLayout();
+        if (!state.showAI) toggle("ai");
+        emit("settings");
+        document.querySelector("#ai textarea")?.focus();
+      },
+    },
     { id: "panel.maximize", title: "Maximize Panel Size", icon: "ChevronUp", checked: () => state.panelMax, run: () => toggleMaximizePanel() },
     { id: "panel.clear", title: "Clear Panel", icon: "Eraser", run: () => (state.panelTab === "output" ? clearOutput() : clearTerminal()) },
 
