@@ -9,7 +9,7 @@
 import { WebSocketServer } from "ws";
 import { claudeEnabled, listClaudeModels, streamClaude } from "./claude.js";
 import { listAgents, isAgent, runAgent, answerApproval, allowAlways } from "./agents.js";
-import { isFromThisComputer } from "./terminal.js";
+import { isTrusted } from "./auth.js";
 import { snapshot, changes } from "./checkpoints.js";
 import { git } from "./git.js";
 import { runToolAgent } from "./toolAgent.js";
@@ -63,7 +63,7 @@ const SYSTEM = {
 export const agentWss = new WebSocketServer({ noServer: true });
 
 agentWss.on("connection", (ws, req) => {
-  const local = isFromThisComputer(req); // Claude Code / Codex edit files and run commands: this computer only
+  const local = isTrusted(req); // agents edit files and run commands: this computer or a logged-in device
   let abort = null;
   const send = (m) => ws.readyState === 1 && ws.send(JSON.stringify(m));
   ws.on("close", () => abort?.abort());
@@ -91,7 +91,7 @@ agentWss.on("connection", (ws, req) => {
     };
     try {
       if (isAgent(m.model)) {
-        if (!local) throw new Error("Claude Code, Codex and Antigravity only run from the computer running Rift for now (login comes in build guide step 14).");
+        if (!local) throw new Error("Log in with the access token to use the agents from this device.");
         // the agent reads the workspace itself and keeps its own history, so only the newest message goes in
         const run = String(m.model).startsWith("antigravity:") ? runAntigravity : runAgent;
         await checkpointed(() => run({ model: m.model, mode: m.mode, prompt, session: m.session, allowTools }, send, abort.signal));
@@ -100,7 +100,7 @@ agentWss.on("connection", (ws, req) => {
         const canWrite = m.mode === "agent" || m.mode === "auto";
         const go = () => agentChat(m, allowTools, send, abort.signal);
         await (canWrite ? checkpointed(go) : go());
-      } else await streamChat(m, (d) => send({ type: "token", d }), abort.signal); // other devices: chat only until login (step 14)
+      } else await streamChat(m, (d) => send({ type: "token", d }), abort.signal); // not logged in: chat only (the socket is refused anyway)
       send({ type: "done" });
     } catch (e) {
       if (abort.signal.aborted) send({ type: "done", stopped: true });

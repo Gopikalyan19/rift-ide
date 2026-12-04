@@ -7,7 +7,7 @@ import {
   FolderOpen, FolderPlus, GitBranch, Globe, Image, Infinity as InfinityIcon, Info, ListChecks,
   Download, Lightbulb, Maximize2, Radio, Server, Menu, MessageSquare, Minus, Monitor, Moon, TextWrap, PanelBottom, PanelLeft, PanelRight, Palette, Pencil, Play, Plus, Redo2, RefreshCw,
   RotateCw, Save, Search, Send, Settings, Sparkles, SquarePen, Terminal, Trash,
-  TriangleExclamationPoint, Undo2, X, Zap, CaseSensitive, WholeWord, Regex, Replace, ReplaceAll, ChevronsUpDown,
+  TriangleExclamationPoint, Undo2, X, Zap, CaseSensitive, WholeWord, Regex, Replace, ReplaceAll, ChevronsUpDown, Lock, Smartphone, LogOut,
 } from "lucide";
 
 const ICONS = {
@@ -17,7 +17,7 @@ const ICONS = {
   FolderOpen, FolderPlus, GitBranch, Globe, Image, Infinity: InfinityIcon, Info, ListChecks,
   Download, Lightbulb, Maximize2, Radio, Server, Menu, MessageSquare, Minus, Monitor, Moon, TextWrap, PanelBottom, PanelLeft, PanelRight, Palette, Pencil, Play, Plus, Redo2, RefreshCw,
   RotateCw, Save, Search, Send, Settings, Sparkles, SquarePen, Terminal, Trash,
-  Warning: TriangleExclamationPoint, Undo2, X, Zap, CaseSensitive, WholeWord, Regex, Replace, ReplaceAll, ChevronsUpDown,
+  Warning: TriangleExclamationPoint, Undo2, X, Zap, CaseSensitive, WholeWord, Regex, Replace, ReplaceAll, ChevronsUpDown, Lock, Smartphone, LogOut,
 };
 
 // Claude's orange burst (not in Lucide): solid rays, wide at the centre and tapering to a point,

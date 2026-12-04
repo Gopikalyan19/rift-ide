@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import path from "node:path";
 import express from "express";
 import { ROOT } from "./config.js";
-import { localOnly } from "./terminal.js";
+import { trustedOnly } from "./auth.js";
 
 // GIT_CEILING_DIRECTORIES: don't walk up into a repo *around* the workspace (e.g. Rift's own)
 const ENV = { ...process.env, GIT_CEILING_DIRECTORIES: path.dirname(ROOT), GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" };
@@ -74,30 +74,30 @@ gitRouter.get("/branches", async (_req, res) => {
 });
 
 // Changing the repo: only from this computer, like Run and the terminal (git can run hooks)
-gitRouter.post("/init", localOnly, async (_req, res) => {
+gitRouter.post("/init", trustedOnly, async (_req, res) => {
   await git(["init", "-b", "main"]);
   res.json({ ok: true });
 });
 
-gitRouter.post("/stage", localOnly, async (req, res) => {
+gitRouter.post("/stage", trustedOnly, async (req, res) => {
   await git(["add", "-A", "--", ...paths(req.body)]);
   res.json({ ok: true });
 });
 
-gitRouter.post("/unstage", localOnly, async (req, res) => {
+gitRouter.post("/unstage", trustedOnly, async (req, res) => {
   const list = paths(req.body);
   // `restore --staged` needs a first commit; before that, `rm --cached` does the same job
   await git(["restore", "--staged", "--", ...list]).catch(() => git(["rm", "-r", "-q", "--cached", "--", ...list]));
   res.json({ ok: true });
 });
 
-gitRouter.post("/commit", localOnly, async (req, res) => {
+gitRouter.post("/commit", trustedOnly, async (req, res) => {
   const message = String(req.body?.message ?? "").trim();
   if (!message) throw Object.assign(new Error("Write a commit message first"), { status: 400 });
   res.json({ ok: true, output: await git(["commit", "-m", message]) });
 });
 
-gitRouter.post("/checkout", localOnly, async (req, res) => {
+gitRouter.post("/checkout", trustedOnly, async (req, res) => {
   const branch = String(req.body?.branch ?? "").trim();
   if (!branch || branch.startsWith("-")) throw Object.assign(new Error("Bad branch name"), { status: 400 });
   await git(["switch", ...(req.body.create ? ["-c"] : []), branch]);

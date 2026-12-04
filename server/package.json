@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
+    "lan": "node src/index.js --lan",
     "test": "node --test"
   },
   "dependencies": {

@@ -4,7 +4,7 @@ import { marked } from "marked";
 import DOMPurify from "dompurify";
 import { state, on, emit, activeTab, allFiles } from "../store.js";
 import { icon, fileIcon } from "../icons.js";
-import { esc, basename, showMenu, toast } from "../ui.js";
+import { esc, basename, showMenu, toast, uuid } from "../ui.js";
 import { saveLayout } from "../layout.js";
 import * as api from "../api.js";
 import { openCheckpointDiff } from "./git.js";
@@ -26,7 +26,7 @@ let history = []; // [{ role: "user" | "assistant", content }] sent with each me
 let ws = null;
 let streaming = null; // { el, text } of the answer being written
 let session = null; // { model, id }: Claude Code / Codex keep their own conversation; this continues it
-let chatId = crypto.randomUUID(); // this chat in the history (server/.data/chats)
+let chatId = uuid(); // this chat in the history (server/.data/chats)
 let transcript = []; // [{ role, text, ctx? }] what's shown, saved for the history
 
 export function initAI(root) {
@@ -348,7 +348,7 @@ function newChat() {
   setBusy(false);
   history = [];
   session = null;
-  chatId = crypto.randomUUID();
+  chatId = uuid();
   transcript = [];
   allowTools = new Set();
   extraContext = [];

@@ -5,6 +5,13 @@
     <!-- resizes-content: on Android the layout shrinks above the keyboard, so the key row sits on top of it -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#0d0d12" />
+    <!-- install to the home screen (PWA): Android/desktop use the manifest, iPhone the apple-* tags -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Rift" />
     <meta name="description" content="Rift: a browser IDE. Break through." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Rift</title>

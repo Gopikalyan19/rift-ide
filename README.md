@@ -53,7 +53,7 @@ Everything is free and open source.
 **Mobile**
 - Phone layout with a bottom navigation bar, one panel at a time
 - An extra key row above the keyboard (`Tab`, brackets, arrows, undo…) while editing
-- Works on Android Chrome over your home Wi‑Fi
+- Works on Android Chrome over your home Wi‑Fi or Tailscale, with a login token for every device but your computer; installable as an app (PWA)
 
 ## Getting started
 
@@ -84,6 +84,35 @@ Vite prints two addresses:
 **AI models:** copy `server/.env.example` to `server/.env` and add a key: Claude (`ANTHROPIC_API_KEY`), OpenAI / Codex (`OPENAI_API_KEY`), or a free one (Gemini, Groq, OpenRouter). Or install [Ollama](https://ollama.com) and run `ollama pull qwen2.5-coder:7b`. Restart the server and pick the model in the Agent panel. These models get Rift's own tools: they list, read and search your files in every mode, and in **Agent** mode edit, create and delete files, each change shown as a diff for Allow / Deny (Auto mode skips the questions). Every turn is checkpointed, so **Undo** works like it does for Claude Code. Models that can't call tools (some small Ollama models) fall back to plain chat.
 
 **Production build:** `npm run build` (output in `client/dist`), then `npm run preview` to try it.
+
+### Use Rift on your phone
+
+This computer never needs a login. **Every other device must log in once** with an access token, which the server
+creates on first start (it's in `server/.data/access-token`; set `RIFT_TOKEN` in `server/.env` to choose your own).
+A logged-in phone gets everything: files, terminal, Run, the agents and autocomplete.
+
+1. Start Rift as usual (`client/start-dev.cmd`).
+2. On the computer, click the **person icon** at the bottom of the activity bar → **Connect Your Phone…**
+3. Scan the QR code with the phone's camera. It opens Rift and logs the phone in for 30 days.
+   (Or open the address shown and type the token.)
+
+**From anywhere (mobile data):** install [Tailscale](https://tailscale.com/download) on the computer and the phone,
+signed in to the same account. "Connect Your Phone" then also offers the Tailscale address. Nothing is opened to the internet.
+
+**HTTPS (optional, for clipboard and the Live Server on the phone):** run `tailscale serve --bg 5173` on the computer
+and open the `https://<computer>.<tailnet>.ts.net` address it prints. Log in with the token as above.
+
+**One address instead of the dev server:** `cd client && npm run build`, then `cd server && npm run lan`, and open
+`http://<computer-ip>:4000` on the phone.
+
+**Install as an app:** in Chrome on the phone, open the menu → **Add to Home screen** (or **Install app**).
+Rift then opens full-screen, without the browser bar.
+
+**On the phone keyboard:** a key row appears above it, with code symbols in the editor, and Esc, Tab, Ctrl (tap,
+then a letter), ^C and the arrows in the terminal.
+
+Anyone with the token can use Rift as you. Only share it with your own devices. Use **Log Out of This Device** in the
+command palette to sign a device out.
 
 ### Good to know
 
@@ -162,7 +191,7 @@ Vite prints two addresses:
 | ✅ | Git | Changes, diffs, stage, commit, branches, recent commits; push/pull in the terminal (step 9) |
 | ✅ | AI agent | Claude Code and Codex agents (your subscriptions), streaming chat with Claude, OpenAI, Gemini, Groq, OpenRouter or Ollama (step 10), and file edits with diff review and undo for every model (step 11) |
 | 🟡 | Language servers and debugger | ✅ Autocomplete, hover, errors and go to definition for JS/TS, Python, HTML, CSS, JSON (step 12) · ⬜ breakpoints (step 13) |
-| ⬜ | Phone access and plugins | Login token, HTTPS via Tailscale, PWA, plugin system (steps 14–15) |
+| 🟡 | Phone access and plugins | ✅ Login token for other devices, Connect Your Phone (QR), Tailscale / HTTPS, single-port mode, PWA, terminal key row (step 14) · ⬜ plugin system (step 15) |
 
 ## Documentation
 

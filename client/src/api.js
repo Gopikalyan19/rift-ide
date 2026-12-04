@@ -5,8 +5,19 @@
 import * as demo from "./demoFs.js";
 import * as local from "./localFs.js";
 import { state, emit } from "./store.js";
+import { checkSession, showLogin } from "./access.js";
 
 export async function initApi() {
+  // another device that isn't logged in yet: show the login screen (the app behind it stays empty)
+  const session = await checkSession();
+  state.local = session?.local ?? true;
+  if (session && !session.trusted) {
+    showLogin();
+    state.server = false;
+    state.mode = "demo";
+    emit("mode");
+    return state.mode;
+  }
   try {
     const res = await fetch("/api/info", { signal: AbortSignal.timeout(4000) });
     const isJson = (res.headers.get("content-type") ?? "").includes("application/json");
@@ -23,6 +34,7 @@ export async function initApi() {
 async function http(url, init = {}) {
   const res = await fetch(url, { ...init, headers: { "content-type": "application/json", ...(init.headers ?? {}) } });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && data.login) showLogin(); // the login ran out on this device
   if (!res.ok) throw new Error(data.error ?? res.statusText);
   return data;
 }

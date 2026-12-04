@@ -3,6 +3,8 @@
 import pty from "@lydell/node-pty";
 import { WebSocketServer } from "ws";
 import { ROOT } from "./config.js";
+import { isTrusted } from "./auth.js";
+export { isFromThisComputer } from "./auth.js"; // older imports
 
 // node-pty on Windows: closing a terminal right after it opened makes its cleanup read a process list that
 // isn't there yet, and that error would take the whole server down. Ignore only that one; anything else still stops.
@@ -16,24 +18,8 @@ process.on("uncaughtException", (err) => {
 });
 
 const SHELL = process.env.RIFT_SHELL ?? (process.platform === "win32" ? "powershell.exe" : process.env.SHELL ?? "bash");
-const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
-
-/** A shell runs any command, so only this computer may open one until login exists (build guide step 14). */
-export function isFromThisComputer(req) {
-  if (!LOOPBACK.has(req.socket.remoteAddress)) return false;
-  // through the Vite dev proxy the browser's real address is the last X-Forwarded-For entry (proxy sets xfwd)
-  const fwd = req.headers["x-forwarded-for"];
-  if (fwd) return LOOPBACK.has(fwd.split(",").pop().trim());
-  const origin = req.headers.origin;
-  return !origin || ["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname);
-}
-
 export const terminalWss = new WebSocketServer({ noServer: true });
-terminalWss.on("connection", (ws, req) => (isFromThisComputer(req) ? open(ws) : refuse(ws)));
-
-/** Express guard for routes that run commands. */
-export const localOnly = (req, _res, next) =>
-  next(isFromThisComputer(req) ? undefined : Object.assign(new Error("Only the computer running Rift can do this for now (login comes in build guide step 14)"), { status: 403 }));
+terminalWss.on("connection", (ws, req) => (isTrusted(req) ? open(ws) : refuse(ws)));
 
 function refuse(ws) {
   ws.send(JSON.stringify({ t: "out", d: "\x1b[33mThe terminal only works on the computer running Rift for now.\x1b[0m\r\n\x1b[90mIt can run any command, so other devices get it once login is added (build guide step 14).\x1b[0m\r\n" }));

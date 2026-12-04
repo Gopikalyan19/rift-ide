@@ -11,7 +11,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { WebSocketServer } from "ws";
 import { ROOT } from "./config.js";
-import { isFromThisComputer } from "./terminal.js";
+import { isTrusted } from "./auth.js";
 
 const require = createRequire(import.meta.url);
 const pkgDir = (name) => path.dirname(require.resolve(`${name}/package.json`));
@@ -35,8 +35,8 @@ const SERVERS = {
 export const lspWss = new WebSocketServer({ noServer: true });
 
 lspWss.on("connection", async (ws, req) => {
-  // a project's settings can make a server load code (TypeScript plugins), so: this computer only, like the terminal
-  if (!isFromThisComputer(req)) return ws.close(4003, "local only");
+  // a project's settings can make a server load code (TypeScript plugins), so: trusted devices only, like the terminal
+  if (!isTrusted(req)) return ws.close(4003, "log in first");
   const lang = new URL(req.url, "http://x").pathname.split("/").pop();
   let cmd;
   try { cmd = await SERVERS[lang]?.(); } catch { cmd = null; }

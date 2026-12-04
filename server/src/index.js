@@ -3,9 +3,12 @@ import express from "express";
 import http from "node:http";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { PORT, HOST, ROOT } from "./config.js";
 import { safePath, toRel } from "./safePath.js";
-import { terminalWss, localOnly } from "./terminal.js";
+import { terminalWss } from "./terminal.js";
+import { requireAuth, trustedOnly, mayUpgrade, login, logout, session, access } from "./auth.js";
 import * as run from "./run.js";
 import { eventsWss, watchWorkspace } from "./watcher.js";
 import { gitRouter } from "./git.js";
@@ -36,6 +39,10 @@ const exists = (p) => fs.access(p).then(() => true, () => false);
 const conflict = (p) => Object.assign(new Error(`${p} already exists`), { status: 409 });
 
 const app = express();
+app.set("trust proxy", "loopback"); // req.secure from a local HTTPS proxy (tailscale serve)
+
+// Login (step 14): this computer is always in; other devices need the access token (auth.js). First, before anything.
+app.use(requireAuth);
 
 // Preview proxy: /preview/<port>/… → the app started with Run. Mounted before express.json so POST bodies pass through.
 // Only the port the running app announced, so this can't reach other services on this computer.
@@ -50,6 +57,11 @@ app.use("/preview/:port", (req, res) => {
 });
 
 app.use(express.json({ limit: "10mb" }));
+
+app.post("/api/login", login);
+app.post("/api/logout", logout);
+app.get("/api/session", session);
+app.get("/api/access", access); // the token and addresses for "Connect your phone" (this computer only)
 
 app.get("/api/info", (_req, res) => res.json({ name: "rift-server", version: "0.1.0", root: ROOT }));
 
@@ -105,21 +117,29 @@ app.use("/api/git", gitRouter);
 app.get("/api/ai/models", async (_req, res) => res.json(await listModels()));
 app.post("/api/agent/permission", permissionRoute); // Claude Code's permission hook (this computer, per-run token)
 // Claude Code sign-in from the Agent panel (this computer only: it shows the account and runs `claude auth`)
-app.get("/api/agent/claude", localOnly, async (_req, res) => res.json(await claudeStatus()));
-app.post("/api/agent/claude/login", localOnly, (req, res) => res.json(claudeLogin(req.body?.method)));
-app.post("/api/agent/claude/code", localOnly, (req, res) => res.json(claudeLoginCode(req.body?.code ?? "")));
-app.post("/api/agent/claude/cancel", localOnly, (_req, res) => res.json(claudeLoginCancel()));
-app.post("/api/agent/claude/logout", localOnly, async (_req, res) => res.json(await claudeLogout()));
+app.get("/api/agent/claude", trustedOnly, async (_req, res) => res.json(await claudeStatus()));
+app.post("/api/agent/claude/login", trustedOnly, (req, res) => res.json(claudeLogin(req.body?.method)));
+app.post("/api/agent/claude/code", trustedOnly, (req, res) => res.json(claudeLoginCode(req.body?.code ?? "")));
+app.post("/api/agent/claude/cancel", trustedOnly, (_req, res) => res.json(claudeLoginCancel()));
+app.post("/api/agent/claude/logout", trustedOnly, async (_req, res) => res.json(await claudeLogout()));
 // Antigravity sign-in: signed in? verified by Google? and "Continue with Google"
-app.get("/api/agent/antigravity", localOnly, async (_req, res) => res.json(await agyStatus()));
-app.post("/api/agent/antigravity/login", localOnly, (_req, res) => res.json(agyLogin()));
-app.post("/api/agent/antigravity/cancel", localOnly, (_req, res) => res.json(agyLoginCancel()));
+app.get("/api/agent/antigravity", trustedOnly, async (_req, res) => res.json(await agyStatus()));
+app.post("/api/agent/antigravity/login", trustedOnly, (_req, res) => res.json(agyLogin()));
+app.post("/api/agent/antigravity/cancel", trustedOnly, (_req, res) => res.json(agyLoginCancel()));
 app.use("/api/chats", chatsRouter);
 app.use("/api/checkpoints", checkpointsRouter);
 
 app.get("/api/run/status", async (_req, res) => res.json(await run.status()));
-app.post("/api/run/start", localOnly, async (req, res) => res.json(await run.start(req.body?.command)));
-app.post("/api/run/stop", localOnly, (_req, res) => (run.stop(), res.json({ ok: true })));
+app.post("/api/run/start", trustedOnly, async (req, res) => res.json(await run.start(req.body?.command)));
+app.post("/api/run/stop", trustedOnly, (_req, res) => (run.stop(), res.json({ ok: true })));
+
+// Single-port mode (step 14): with client/dist built (npm run build in client/), this server also serves the app,
+// so a phone needs one address. The app's own files are public; everything it loads from /api needs a login.
+const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../client/dist");
+if (existsSync(path.join(DIST, "index.html"))) {
+  app.use(express.static(DIST, { index: false }));
+  app.get(/^(?!\/(api|ws|preview)\/).*/, (_req, res) => res.sendFile(path.join(DIST, "index.html")));
+}
 
 // errors → { error } with a sensible status; never leak stack traces
 app.use((err, _req, res, _next) => {
@@ -137,6 +157,10 @@ server.on("upgrade", (req, socket, head) => {
   const pathname = new URL(req.url, "http://x").pathname;
   const wss = pathname.startsWith("/ws/lsp/") ? lspWss : sockets[pathname]; // /ws/lsp/<language>
   if (!wss) return socket.destroy();
+  if (!mayUpgrade(req)) { socket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n"); return; } // log in first
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
 });
-server.listen(PORT, HOST, () => console.log(`Rift server on http://${HOST}:${PORT}\nWorkspace: ${ROOT}`));
+server.listen(PORT, HOST, () => {
+  console.log(`Rift server on http://${HOST}:${PORT}\nWorkspace: ${ROOT}`);
+  if (HOST !== "127.0.0.1" && HOST !== "localhost") console.log("Other devices: log in with the access token (Rift menu: Connect Your Phone, or server/.data/access-token)");
+});

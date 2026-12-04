@@ -880,6 +880,9 @@ body.panel-max .bottom-panel { flex: 1; height: auto; }
   }
   .keyrow button.wide { font-family: var(--font-ui); font-size: 12px; color: var(--text); }
   .keyrow button:active { background: var(--accent); }
+  .keyrow .kr { display: flex; gap: 4px; }
+  body.term-typing .keyrow .kr-editor, body:not(.term-typing) .keyrow .kr-term { display: none; }
+  .keyrow button[data-ctrl].on { background: var(--text-strong); color: var(--chrome); }
 }
 
 /* ═════════════════════════ In-between sizes: tablets & small laptops ═════════════════════════
@@ -1147,3 +1150,28 @@ body.panel-max .bottom-panel { flex: 1; height: auto; }
 .lsp-hover.md pre, .lsp-doc pre { margin: 0 0 6px; padding: 0; background: none; border: 0; font-size: 12px; white-space: pre-wrap; }
 .lsp-hover.md hr, .lsp-doc hr { margin: 6px 0; border: 0; border-top: 1px solid var(--border); }
 .cm-tooltip-hover .cm-diagnostic { padding: 4px 10px 4px 8px; font-size: 12.5px; }
+
+/* Phone access: login screen for other devices, and "Connect your phone" */
+.login-screen { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 24px; background: var(--chrome); }
+.login-card { width: min(380px, 100%); display: flex; flex-direction: column; gap: 10px; }
+.login-mark { display: flex; margin-bottom: 6px; }
+.login-card h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.03em; color: var(--text-strong); }
+.login-card p { margin: 0; font-size: 13.5px; line-height: 1.55; color: var(--text-2); }
+.login-card p b { color: var(--text); font-weight: 500; }
+.login-field { height: 44px; margin-top: 8px; padding: 0 12px; border-radius: 8px; }
+.login-field input { font-size: 16px; } /* 16px: phones don't zoom into the field */
+.login-go { height: 44px; border-radius: 8px; font-size: 15px; }
+.login-error { min-height: 18px; color: var(--danger) !important; font-size: 13px !important; }
+.login-note { font-size: 12px !important; color: var(--text-3) !important; text-align: center; }
+
+.dialog.connect-dialog { width: min(420px, calc(100vw - 32px)); }
+.connect-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 12px; }
+.connect-tabs button { height: 26px; padding: 0 10px; border-radius: 13px; border: 1px solid var(--border); font-size: 12px; color: var(--text-2); }
+.connect-tabs button.on { background: var(--hover-soft); color: var(--text-strong); border-color: var(--text-3); }
+.connect-qr { display: flex; justify-content: center; margin: 4px 0 14px; }
+.connect-qr svg { width: 200px; height: 200px; border-radius: 8px; }
+.connect-row { display: flex; align-items: center; gap: 6px; height: 30px; }
+.connect-k { width: 56px; flex-shrink: 0; font-size: 12px; color: var(--text-3); }
+.connect-row code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 12px; color: var(--text-strong); }
+.dialog .connect-note { margin-top: 10px; font-size: 12px; color: var(--text-3); }
+.connect-note a { color: var(--accent-fg); }

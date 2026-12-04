@@ -67,6 +67,11 @@ function start() {
   inner.style.cssText = "width:100%;height:100%;overflow:hidden";
   host.appendChild(inner);
   term.open(inner);
+  // phone: the key row switches to terminal keys while the terminal has the keyboard (keyrow.js)
+  term.textarea?.addEventListener("focus", () => document.body.classList.add("typing", "term-typing"));
+  term.textarea?.addEventListener("blur", () => setTimeout(() => {
+    if (document.activeElement !== term.textarea) document.body.classList.remove("typing", "term-typing");
+  }, 120));
   applyTheme();
   fit.fit();
 
@@ -88,7 +93,25 @@ function connect() {
     if (m.t === "out") term.write(m.d);
   };
   ws.onclose = () => term.writeln("\r\n\x1b[31m[disconnected]\x1b[0m");
-  term.onData((d) => ws.readyState === 1 && ws.send(JSON.stringify({ t: "in", d })));
+  term.onData((d) => {
+    // sticky Ctrl from the key row: the next letter becomes Ctrl+letter
+    if (ctrlNext && /^[a-z]$/i.test(d)) { d = String.fromCharCode(d.toUpperCase().charCodeAt(0) - 64); setCtrl(false); }
+    send(d);
+  });
+}
+
+const send = (d) => ws?.readyState === 1 && ws.send(JSON.stringify({ t: "in", d }));
+let ctrlNext = false;
+function setCtrl(on) {
+  ctrlNext = on;
+  document.querySelector('.keyrow [data-ctrl]')?.classList.toggle("on", on);
+}
+
+/** The phone key row: send keys to the shell (Tab, Esc, arrows…), or arm Ctrl for the next letter. */
+export function terminalKey(data) {
+  if (data === "ctrl") return setCtrl(!ctrlNext);
+  send(data);
+  term?.focus();
 }
 
 function sendResize() {

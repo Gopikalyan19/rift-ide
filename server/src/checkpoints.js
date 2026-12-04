@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
 import { ROOT } from "./config.js";
-import { localOnly } from "./terminal.js";
+import { trustedOnly } from "./auth.js";
 
 // one store per workspace folder, so a checkpoint can never be restored into a different project
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "../.data/checkpoints", createHash("sha1").update(ROOT).digest("hex").slice(0, 12));
@@ -82,4 +82,4 @@ checkpointsRouter.get("/diff", async (req, res) => {
   res.json({ diff: await run(["diff", "--no-renames", hash(req.query.from), hash(req.query.to), "--", p]) });
 });
 // POST /api/checkpoints/restore { to } → { undo: id of the state just replaced }
-checkpointsRouter.post("/restore", localOnly, async (req, res) => res.json({ undo: await restore(req.body?.to) }));
+checkpointsRouter.post("/restore", trustedOnly, async (req, res) => res.json({ undo: await restore(req.body?.to) }));

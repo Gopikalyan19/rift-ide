@@ -8,6 +8,7 @@ import { openSearchPanel, gotoLine, selectNextOccurrence } from "@codemirror/sea
 
 import { state, on, emit, activeTab, isDirty, tabTitle } from "./store.js";
 import { initApi } from "./api.js";
+import { accountItems, openConnectPhone, logOut } from "./access.js";
 import { renderIcons } from "./icons.js";
 import { initLayout, showPanel, toggle, setSidebarView, setPanelTab, toggleMaximizePanel, saveLayout, isPhone } from "./layout.js";
 import { register, run, initCommands } from "./commands.js";
@@ -204,11 +205,10 @@ function registerCommands() {
       ], true),
     },
     {
-      id: "menu.account", hidden: true, run: () => menuAt('[data-command="menu.account"]', [
-        { label: "Personal workspace · no account needed", disabled: true },
-        { label: "Sign-in arrives with the backend login (step 14)", disabled: true },
-      ], true),
+      id: "menu.account", hidden: true, run: () => menuAt('[data-command="menu.account"]', accountItems(), true),
     },
+    { id: "access.connect", title: "Connect Your Phone…", icon: "Smartphone", when: () => state.server && state.local, disabledHint: "Open Rift on the computer running it", run: () => openConnectPhone() },
+    { id: "access.logout", title: "Log Out of This Device", icon: "LogOut", when: () => state.server && !state.local, disabledHint: "This computer never needs a login", run: () => logOut() },
 
     // ── help
     { id: "help.shortcuts", title: "Keyboard Shortcuts Reference", icon: "Command", run: () => openPalette(">") },

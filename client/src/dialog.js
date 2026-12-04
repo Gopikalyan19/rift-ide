@@ -3,7 +3,7 @@ import { esc } from "./ui.js";
 
 const root = () => document.getElementById("overlay-root");
 
-function open(html, setup) {
+export function openDialog(html, setup) {
   return new Promise((resolve) => {
     const overlay = document.createElement("div");
     overlay.className = "overlay";
@@ -31,7 +31,7 @@ function open(html, setup) {
  * selectStem: select the file name without its extension (like VS Code rename).
  */
 export function ask({ title, message = "", value = "", placeholder = "", confirmText = "OK", selectStem = false, validate }) {
-  return open(
+  return openDialog(
     `<h3>${esc(title)}</h3>
      ${message ? `<p>${esc(message)}</p>` : ""}
      <label class="field"><input autocomplete="off" spellcheck="false" placeholder="${esc(placeholder)}" value="${esc(value)}"></label>
@@ -69,7 +69,7 @@ export function ask({ title, message = "", value = "", placeholder = "", confirm
  * buttons: [{ id, label, variant?: "primary" | "danger" }]
  */
 export function choose({ title, message = "", buttons }) {
-  return open(
+  return openDialog(
     `<h3>${esc(title)}</h3>
      ${message ? `<p>${esc(message)}</p>` : ""}
      <div class="dialog-actions">

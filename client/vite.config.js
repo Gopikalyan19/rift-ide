@@ -7,6 +7,7 @@ export default defineConfig({
   plugins: [tailwindcss()],
   server: {
     host: true, // lets your phone on the same Wi-Fi open the dev server
+    allowedHosts: [".ts.net"], // Tailscale's HTTPS names (tailscale serve); IP addresses are always allowed
     proxy: {
       // These forward to the backend once it exists (server step).
       "/api": { target: `http://${backend}`, xfwd: true }, // Run is local-only too

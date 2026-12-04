@@ -6,6 +6,7 @@ export const state = {
   mode: "demo",              // "server" (backend) | "local" (a folder on this device) | "demo" (browser storage)
   server: false,             // the backend answers (the agent needs it, even while a local folder is open)
   serverRoot: "",            // the backend's workspace folder, where the agent works
+  local: true,               // this browser is on the computer running Rift (others log in with the access token)
   workspaceName: "workspace",
   pendingFolder: null,       // last local folder, waiting for permission to reopen
   tree: [],                  // [{ name, path, type: "file" | "dir", children? }]
