@@ -4,6 +4,8 @@ import Anthropic from "@anthropic-ai/sdk";
 let client = null;
 const api = () => (client ??= new Anthropic()); // reads ANTHROPIC_API_KEY
 export const claudeEnabled = () => !!process.env.ANTHROPIC_API_KEY;
+export const claudeClient = () => api();
+export const claudeMaxTokens = (model) => Math.min(64000, outputCap.get(model) ?? 64000);
 
 const outputCap = new Map(); // model id → max output tokens, from the Models API
 // Models that accept server-side refusal fallbacks (a declined request is re-run on a fallback model)

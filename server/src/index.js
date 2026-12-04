@@ -11,6 +11,7 @@ import { eventsWss, watchWorkspace } from "./watcher.js";
 import { gitRouter } from "./git.js";
 import { agentWss, listModels } from "./ai.js";
 import { permissionRoute, claudeStatus, claudeLogin, claudeLoginCode, claudeLoginCancel, claudeLogout } from "./agents.js";
+import { agyStatus, agyLogin, agyLoginCancel } from "./antigravity.js";
 import { chatsRouter } from "./chats.js";
 import { checkpointsRouter } from "./checkpoints.js";
 
@@ -108,6 +109,10 @@ app.post("/api/agent/claude/login", localOnly, (req, res) => res.json(claudeLogi
 app.post("/api/agent/claude/code", localOnly, (req, res) => res.json(claudeLoginCode(req.body?.code ?? "")));
 app.post("/api/agent/claude/cancel", localOnly, (_req, res) => res.json(claudeLoginCancel()));
 app.post("/api/agent/claude/logout", localOnly, async (_req, res) => res.json(await claudeLogout()));
+// Antigravity sign-in: signed in? verified by Google? and "Continue with Google"
+app.get("/api/agent/antigravity", localOnly, async (_req, res) => res.json(await agyStatus()));
+app.post("/api/agent/antigravity/login", localOnly, (_req, res) => res.json(agyLogin()));
+app.post("/api/agent/antigravity/cancel", localOnly, (_req, res) => res.json(agyLoginCancel()));
 app.use("/api/chats", chatsRouter);
 app.use("/api/checkpoints", checkpointsRouter);
 

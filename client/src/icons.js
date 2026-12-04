@@ -31,7 +31,20 @@ const CLAUDE_RAYS = [
   return `M${p(-c * w, -s * w)}L${p(s * len, -c * len)}L${p(c * w, s * w)}Z`;
 }).join("");
 
+// Gemini's four-pointed sparkle (not in Lucide), blue to purple; each copy needs its own gradient id
+let gemId = 0;
+const GEMINI = "M12 1.5C12.6 7 17 11.4 22.5 12 17 12.6 12.6 17 12 22.5 11.4 17 7 12.6 1.5 12 7 11.4 11.4 7 12 1.5Z";
+
+// Antigravity's mark, from the logo the Antigravity IDE ships (extensions/agy/img/logo.svg)
+const ANTIGRAVITY = "M89.6992 93.695C94.3659 97.195 101.366 94.8617 94.9492 88.445C75.6992 69.7783 79.7825 18.445 55.8659 18.445C31.9492 18.445 36.0325 69.7783 16.7825 88.445C9.78251 95.445 17.3658 97.195 22.0325 93.695C40.1159 81.445 38.9492 59.8617 55.8659 59.8617C72.7825 59.8617 71.6159 81.445 89.6992 93.695Z";
+
 export function icon(name, size = 16, color) {
+  if (name === "Antigravity")
+    return `<svg width="${size}" height="${size}" viewBox="0 0 113 113" style="flex-shrink:0" fill="${color ?? "currentColor"}"><path d="${ANTIGRAVITY}"/></svg>`;
+  if (name === "Gemini") {
+    const id = `gem${++gemId}`;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="flex-shrink:0">${color ? "" : `<defs><linearGradient id="${id}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#4f8ff7"/><stop offset=".55" stop-color="#7b6cf6"/><stop offset="1" stop-color="#c58af9"/></linearGradient></defs>`}<path d="${GEMINI}" fill="${color ?? `url(#${id})`}"/></svg>`;
+  }
   if (name === "Claude")
     return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="flex-shrink:0" fill="${color ?? "#d97757"}" stroke="${color ?? "#d97757"}" stroke-width="1.1" stroke-linejoin="round"><path d="${CLAUDE_RAYS}"/><circle cx="12" cy="12" r="1.3"/></svg>`;
   const node = ICONS[name];

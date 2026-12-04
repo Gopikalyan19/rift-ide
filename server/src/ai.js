@@ -1,6 +1,7 @@
 // AI chat (build guide step 10): streams answers over /ws/agent from Claude (claude.js, Anthropic SDK),
 // OpenAI / Codex (Responses API) or any OpenAI-compatible chat API (Ollama, Gemini, Groq, OpenRouter…).
 // Providers are switched on by server/.env (see .env.example); API keys never leave this computer.
+// With tools (toolAgent.js), the API models read the workspace and, in Agent / Auto mode, edit it with approval.
 // Protocol (matches client/src/panels/ai.js):
 //   in  {type:"chat", model:"provider:model", mode, messages:[{role,content}]} / {type:"stop"}
 //   out {type:"token", d} {type:"done"} {type:"error", message}
@@ -11,6 +12,8 @@ import { listAgents, isAgent, runAgent, answerApproval, allowAlways } from "./ag
 import { isFromThisComputer } from "./terminal.js";
 import { snapshot, changes } from "./checkpoints.js";
 import { git } from "./git.js";
+import { runToolAgent } from "./toolAgent.js";
+import { listAntigravity, runAntigravity } from "./antigravity.js";
 
 const PROVIDERS = [
   // OpenAI uses its Responses API (Codex models aren't on chat completions); see streamResponses
@@ -47,14 +50,14 @@ export async function listModels() {
     }
   }));
   const [agents, claude] = await Promise.all([listAgents(), listClaudeModels()]);
-  return [...agents, ...claude, ...lists.flat().sort((a, b) => rank(a) - rank(b))]; // agents first, like the VS Code extensions
+  return [...agents, ...listAntigravity(), ...claude, ...lists.flat().sort((a, b) => rank(a) - rank(b))]; // agents first, like the VS Code extensions
 }
 
 const SYSTEM = {
   ask: "You are a coding assistant inside Rift, a browser-based code editor. Answer clearly and briefly. Use Markdown, and fenced code blocks with a language for code.",
   plan: "You are a coding assistant inside Rift, a browser-based code editor. Don't write the full code yet: reply with a short, numbered, step-by-step plan for the request, naming the files to change.",
-  // shortcut: Agent mode can't edit files until step 11, so for now it proposes changes as code blocks
-  agent: "You are a coding agent inside Rift, a browser-based code editor. You can't edit files yourself yet, so show each change as a fenced code block headed by its file path, and keep explanations short.",
+  // used when the model can't call tools (toolAgent.js has the real agent prompt)
+  agent: "You are a coding assistant inside Rift, a browser-based code editor. You can't edit files with this model, so show each change as a fenced code block headed by its file path, and keep explanations short.",
 };
 
 export const agentWss = new WebSocketServer({ noServer: true });
@@ -72,22 +75,32 @@ agentWss.on("connection", (ws, req) => {
     if (m.type === "always") return local && allowAlways(String(m.tool)); // "Always allow" clicked mid-turn
     if (m.type !== "chat" || abort) return;
     abort = new AbortController();
+    const prompt = String([...(m.messages ?? [])].reverse().find((x) => x.role === "user")?.content ?? "");
+    const allowTools = Array.isArray(m.allowTools) ? m.allowTools : [];
+    // checkpoint before and after a turn that can change files, so the panel can list the changes and undo them
+    const checkpointed = async (fn) => {
+      const before = await snapshot(`before: ${prompt.slice(0, 72)}`);
+      try {
+        await fn();
+      } finally {
+        const after = await snapshot("after agent turn").catch(() => null);
+        const files = after ? await changes(before, after).catch(() => []) : [];
+        if (files.length) send({ type: "changes", from: before, to: after, files });
+        if (files.length && m.autoCommit && !abort.signal.aborted) send({ type: "commit", ...(await commit(prompt, files)) });
+      }
+    };
     try {
       if (isAgent(m.model)) {
-        if (!local) throw new Error("Claude Code and Codex only run from the computer running Rift for now (login comes in build guide step 14).");
+        if (!local) throw new Error("Claude Code, Codex and Antigravity only run from the computer running Rift for now (login comes in build guide step 14).");
         // the agent reads the workspace itself and keeps its own history, so only the newest message goes in
-        const prompt = String([...(m.messages ?? [])].reverse().find((x) => x.role === "user")?.content ?? "");
-        // checkpoint before and after, so the panel can list what changed and undo it (checkpoints.js)
-        const before = await snapshot(`before: ${prompt.slice(0, 72)}`);
-        try {
-          await runAgent({ model: m.model, mode: m.mode, prompt, session: m.session, allowTools: Array.isArray(m.allowTools) ? m.allowTools : [] }, send, abort.signal);
-        } finally {
-          const after = await snapshot("after agent turn").catch(() => null);
-          const files = after ? await changes(before, after).catch(() => []) : [];
-          if (files.length) send({ type: "changes", from: before, to: after, files });
-          if (files.length && m.autoCommit && !abort.signal.aborted) send({ type: "commit", ...(await commit(prompt, files)) });
-        }
-      } else await streamChat(m, (d) => send({ type: "token", d }), abort.signal);
+        const run = String(m.model).startsWith("antigravity:") ? runAntigravity : runAgent;
+        await checkpointed(() => run({ model: m.model, mode: m.mode, prompt, session: m.session, allowTools }, send, abort.signal));
+      } else if (local) {
+        // API models: Rift's own tool loop reads files, and edits them with approval in Agent / Auto mode (toolAgent.js)
+        const canWrite = m.mode === "agent" || m.mode === "auto";
+        const go = () => agentChat(m, allowTools, send, abort.signal);
+        await (canWrite ? checkpointed(go) : go());
+      } else await streamChat(m, (d) => send({ type: "token", d }), abort.signal); // other devices: chat only until login (step 14)
       send({ type: "done" });
     } catch (e) {
       if (abort.signal.aborted) send({ type: "done", stopped: true });
@@ -109,6 +122,30 @@ async function commit(prompt, files) {
     return { hash: (await git(["rev-parse", "--short", "HEAD"])).trim() };
   } catch (e) {
     return { error: e.message };
+  }
+}
+
+/** An API model with tools. Falls back to plain chat when the model can't call tools. */
+async function agentChat(m, allowTools, send, signal) {
+  const [pid, ...rest] = String(m.model ?? "").split(":");
+  const model = rest.join(":");
+  if (!Array.isArray(m.messages) || !m.messages.length) throw new Error("Nothing to send");
+  const turns = m.messages.filter((x) => ["user", "assistant"].includes(x.role)).map((x) => ({ role: x.role, content: String(x.content) }));
+  let provider;
+  if (pid === "claude") {
+    if (!claudeEnabled()) throw new Error("Claude isn't set up. Add ANTHROPIC_API_KEY to server/.env and restart the server.");
+    provider = { kind: "claude" };
+  } else {
+    const p = active().find((x) => x.id === pid);
+    if (!p) throw new Error(`No provider "${pid}" is set up. Add its key to server/.env and restart the server.`);
+    provider = { kind: p.id === "openai" ? "responses" : "chat", label: p.label, url: p.url(), headers: auth(p), check: (res) => check(p, res), sse };
+  }
+  try {
+    await runToolAgent({ provider, model, mode: m.mode, turns, allowTools, signal }, send);
+  } catch (e) {
+    if (!e.noTools) throw e;
+    send({ type: "token", d: "*This model can't use tools, so it can't read or edit files. It can still answer: switch to a model like Gemini 2.5 Flash, Claude or qwen2.5-coder to let it edit.*\n\n" });
+    await streamChat(m, (d) => send({ type: "token", d }), signal);
   }
 }
 

@@ -59,7 +59,7 @@ export async function listAgents() {
   ];
 }
 
-export const isAgent = (model) => /^(claude-code|codex):/.test(String(model));
+export const isAgent = (model) => /^(claude-code|codex|antigravity):/.test(String(model));
 
 // ───────── permission requests: Claude Code → permission-mcp.js → here → Agent panel → back ─────────
 const runs = new Map(); // run token → { out, pending: Map<approval id, resolve> }
@@ -76,6 +76,29 @@ export async function permissionRoute(req, res) {
   const answer = new Promise((resolve) => run.pending.set(id, resolve));
   run.out({ type: "approval", id, tool, input: req.body?.input ?? {} });
   res.json(await answer);
+}
+
+/**
+ * Approvals for Rift's own tool loop (toolAgent.js, the API models): same cards, same Auto mode and "Always allow".
+ * → { ask(tool, input) → Promise<{ allow, message }>, close() }
+ */
+export function approvals(out, { auto = false, allowTools = [] } = {}) {
+  const token = randomUUID();
+  const run = { out, pending: new Map(), auto, allow: new Set(allowTools.map(String)) };
+  runs.set(token, run);
+  return {
+    ask(tool, input) {
+      if (run.auto || run.allow.has(tool)) return Promise.resolve({ allow: true });
+      const id = randomUUID();
+      const answer = new Promise((resolve) => run.pending.set(id, resolve));
+      out({ type: "approval", id, tool, input });
+      return answer;
+    },
+    close() {
+      for (const resolve of run.pending.values()) resolve({ allow: false, message: "The run was stopped." });
+      runs.delete(token);
+    },
+  };
 }
 
 /** "Always allow" clicked during a turn: the running turns stop asking about this tool too. */

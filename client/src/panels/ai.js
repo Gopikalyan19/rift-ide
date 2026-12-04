@@ -2,7 +2,7 @@
 // mode picker (Agent / Ask / Plan) and model picker. Streams answers from the backend over /ws/agent (step 10).
 import { marked } from "marked";
 import DOMPurify from "dompurify";
-import { state, on, activeTab, allFiles } from "../store.js";
+import { state, on, emit, activeTab, allFiles } from "../store.js";
 import { icon, fileIcon } from "../icons.js";
 import { esc, basename, showMenu, toast } from "../ui.js";
 import { saveLayout } from "../layout.js";
@@ -94,6 +94,7 @@ function onClick(e) {
   else if (act === "cp-undo" || act === "cp-redo") restoreCheckpoint(b);
   else if (act === "retry") loadModels();
   else if (act.startsWith("claude-")) claudeAction(act, b);
+  else if (act.startsWith("agy-")) agyAction(act);
   else if (act === "reconnect") reconnect();
   else if (act === "close") document.querySelector('.tb-right [data-toggle="ai"]').click();
   else if (act === "mode") pickMode(b);
@@ -179,6 +180,108 @@ function renderSignIn() {
     </div>`;
 }
 
+// ───────── Antigravity sign-in, like its own app: Continue with Google, then Google's account verification ─────────
+// status from /api/agent/antigravity: { installed, signedIn, verified, verifyUrl?, message?, login? } (takes a few seconds)
+let agy = null;
+let agyLoading = false;
+let agyPoll = null;
+let agyHelp = false;
+const isAgy = (id) => /^antigravity:/.test(id);
+const ANTIGRAVITY_LOGO = icon("Antigravity", 56);
+const GOOGLE_G = `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
+
+async function loadAgy() {
+  if (agyLoading) return;
+  agyLoading = true;
+  refreshAgy();
+  agy = await fetch("/api/agent/antigravity").then((r) => (r.ok ? r.json() : null), () => null);
+  agyLoading = false;
+  refreshAgy();
+}
+
+function watchAgy() {
+  clearInterval(agyPoll);
+  agyPoll = setInterval(async () => {
+    agy = await fetch("/api/agent/antigravity").then((r) => (r.ok ? r.json() : null), () => null);
+    const ready = agy?.signedIn && agy?.verified;
+    if (!agy || ready || (!agy.login && !agy.verifyUrl) || agy.login?.error) clearInterval(agyPoll);
+    if (ready) toast("Antigravity is ready");
+    refreshAgy();
+  }, 4000);
+}
+
+async function agyAction(act) {
+  const post = (url) => fetch(url, { method: "POST" });
+  if (act === "agy-login") {
+    await post("/api/agent/antigravity/login");
+    agy = { ...agy, login: { url: null, error: null } };
+    refreshAgy();
+    watchAgy();
+  } else if (act === "agy-verify") {
+    window.open(agy.verifyUrl, "_blank", "noopener");
+    agy = { ...agy, checking: true };
+    refreshAgy();
+    watchAgy();
+  } else if (act === "agy-check") {
+    await loadAgy();
+  } else if (act === "agy-cancel") {
+    clearInterval(agyPoll);
+    await post("/api/agent/antigravity/cancel");
+    await loadAgy();
+  } else if (act === "agy-help") {
+    agyHelp = !agyHelp;
+    refreshAgy();
+  }
+}
+
+/** Redraw the sign-in: the empty chat, or the card inside a chat where Antigravity asked for verification. */
+function refreshAgy() {
+  if (!started && isAgy(state.aiModel)) return renderEmpty();
+  document.querySelectorAll(".agy-inline").forEach((card) => {
+    card.innerHTML = agy?.signedIn && agy?.verified
+      ? `<p class="agy-ready">${icon("Check", 14)} Antigravity is ready. Send your message again.</p>`
+      : agy ? agySignInHtml() : `<p>Checking your Antigravity account…</p>`;
+  });
+}
+
+/** Antigravity said it needs sign-in or verification during a chat: the same buttons, right there. */
+function showAgyAuth() {
+  if (!streaming) return;
+  const card = document.createElement("div");
+  card.className = "agy-signin agy-inline";
+  insertBlock(card);
+  agy = null;
+  loadAgy();
+}
+
+function renderAgySignIn() {
+  body.innerHTML = `<div class="agy-signin">${agySignInHtml()}</div>`;
+}
+
+function agySignInHtml() {
+  const waiting = agy.login && !agy.login.error;
+  const needsVerify = agy.signedIn && !agy.verified;
+  const help = agyHelp ? `<p class="agy-help">${needsVerify
+    ? "Google asks some accounts to confirm their details before they can use Antigravity. Open the link, finish the steps, then come back. You can also sign in with another personal Google account in the Antigravity IDE."
+    : "Rift uses the same login as the Antigravity IDE. If the browser doesn't open, open the Antigravity IDE, sign in there, then click Check again."}</p>` : "";
+  return `
+      <div class="agy-logo">${ANTIGRAVITY_LOGO}</div>
+      <h3>Antigravity</h3>
+      ${waiting
+        ? `<p>Finish signing in with Google in your browser. This panel updates by itself.</p>
+           ${agy.login.url ? `<a class="agy-link" href="${esc(agy.login.url)}" target="_blank" rel="noopener">Open the sign-in page</a>` : ""}
+           <button class="agy-trouble" data-act="agy-cancel">Cancel</button>`
+        : needsVerify
+        ? `<p>${agy.checking ? "Finish the steps in your browser. This panel checks again every few seconds." : "Google needs to verify your account before Antigravity can run."}</p>
+           <button class="agy-google" data-act="agy-verify">${GOOGLE_G}<span>Verify your account</span></button>
+           <button class="agy-trouble" data-act="agy-check">I've verified. Check again</button>
+           <button class="agy-trouble" data-act="agy-help">Having trouble signing in?</button>${help}`
+        : `${agy.login?.error ? `<p class="signin-error">${esc(agy.login.error)}</p>` : ""}
+           <button class="agy-google" data-act="agy-login">${GOOGLE_G}<span>Continue with Google</span></button>
+           <button class="agy-trouble" data-act="agy-help">Having trouble signing in?</button>${help}
+           ${agyHelp ? `<button class="agy-trouble" data-act="agy-check">Check again</button>` : ""}`}`;
+}
+
 function renderEmpty() {
   started = false;
   if (!state.server) {
@@ -191,6 +294,10 @@ function renderEmpty() {
     return;
   }
   if (CONNECTED && isClaude(state.aiModel) && claude && claude.installed && !claude.loggedIn) return renderSignIn();
+  if (CONNECTED && isAgy(state.aiModel)) {
+    if (!agy && !agyLoading) loadAgy(); // chosen for the first time: ask the server (a few seconds)
+    if (agy?.installed && !(agy.signedIn && agy.verified)) return renderAgySignIn();
+  }
   if (!CONNECTED) {
     body.innerHTML = `
       <div class="agent-connect">
@@ -200,6 +307,7 @@ function renderEmpty() {
           ? `<p>The agent runs on a free model you choose. None was found, so messages can't be sent yet. You can still write a draft below.</p>
         <div class="ac-options">
           <div class="ac-opt"><b>Claude Code</b><span>Your Claude subscription · edits files</span><code>irm https://claude.ai/install.ps1 | iex</code><code>claude auth login</code></div>
+          <div class="ac-opt"><b>Antigravity</b><span>Your Google account · Gemini · edits files</span><code>Install the Antigravity IDE and sign in</code></div>
           <div class="ac-opt"><b>Codex</b><span>Your ChatGPT login · edits files</span><code>npm i -g @openai/codex</code><code>codex login</code></div>
           <div class="ac-opt"><b>Ollama</b><span>Local · private · free</span><code>ollama pull qwen2.5-coder:7b</code></div>
           <div class="ac-opt"><b>Gemini, Groq, OpenRouter</b><span>Free tiers · fast</span><code>Put the key in server/.env</code></div>
@@ -217,13 +325,13 @@ function renderEmpty() {
     return;
   }
   const model = MODELS.find((x) => x.id === state.aiModel);
-  const agent = /^(claude-code|codex):/.test(state.aiModel);
+  const agent = /^(claude-code|codex|antigravity):/.test(state.aiModel);
   body.innerHTML = `
     <div class="agent-empty">
       <div class="ae-icon">${modelIcon(state.aiModel, 28)}</div>
       <p>${agent
         ? `${esc(model?.label ?? "")} can read your workspace, edit files and run commands. ${state.aiMode === "auto" ? "Auto mode: no questions, Undo is one click." : state.aiMode === "agent" ? "It asks before every change." : "This mode doesn't change files."}`
-        : `Chat with ${esc(model?.label ?? "a model")} about your code. Pick Claude Code or Codex to let it edit files.`}</p>
+        : `${esc(model?.label ?? "This model")} can read your workspace${state.aiMode === "agent" || state.aiMode === "auto" ? ` and edit files. ${state.aiMode === "auto" ? "Auto mode: no questions, Undo is one click." : "It asks before every change."}` : ". This mode doesn't change files."}`}</p>
       <div class="suggestions">
         <button class="suggestion" data-act="suggest" data-text="Explain what this file does">Explain this file</button>
         <button class="suggestion" data-act="suggest" data-text="Find bugs in this file and suggest fixes">Find bugs and suggest fixes</button>
@@ -283,7 +391,7 @@ function pickContext(anchor) {
 }
 
 /** Claude's spark for Claude models, a terminal for Codex, sparkles for the rest. */
-const modelIcon = (id, size) => (/^claude/.test(id) ? icon("Claude", size) : /^codex|^openai/.test(id) ? icon("Terminal", size) : icon("Sparkles", size));
+const modelIcon = (id, size) => (/^claude/.test(id) ? icon("Claude", size) : /^antigravity:/.test(id) ? icon("Antigravity", size) : /^gemini:/.test(id) ? icon("Gemini", size) : /^codex|^openai/.test(id) ? icon("Terminal", size) : icon("Sparkles", size));
 
 function renderPills() {
   const m = MODES[state.aiMode] ?? MODES.agent;
@@ -350,7 +458,7 @@ function pickMode(anchor) {
 const PER_GROUP = 5;
 /** "gemini-2.5-flash-lite" → "Gemini 2.5 Flash Lite"; names that already have capitals or spaces stay as they are. */
 const prettyName = (s) => (/[A-Z ]/.test(s) ? s : s.replace(/^models\//, "").split(/[-_]/).map((w) => (/^\d/.test(w) || w.length < 3 && w !== "pro" ? w : w[0].toUpperCase() + w.slice(1))).join(" ").replace(/ (\d) (\d)\b/g, " $1.$2"));
-const groupOf = (m) => (/^(claude-code|codex):/.test(m.id) ? { key: "agents", title: "Agents", sub: "edit files with your own login" } : { key: m.note.split(" · ")[0], title: m.note.split(" · ")[0], sub: m.note.split(" · ").slice(1).join(" · ") });
+const groupOf = (m) => (/^(claude-code|codex|antigravity):/.test(m.id) ? { key: "agents", title: "Agents", sub: "edit files with your own login" } : { key: m.note.split(" · ")[0], title: m.note.split(" · ")[0], sub: m.note.split(" · ").slice(1).join(" · ") });
 let picker = null;
 
 function closePicker() {
@@ -439,6 +547,7 @@ async function loadModels() {
   else MODELS = await fetch("/api/ai/models").then((r) => (r.ok ? r.json() : []), () => []);
   CONNECTED = MODELS.length > 0;
   if (MODELS.some((m) => isClaude(m.id))) await loadClaude();
+  if (MODELS.some((m) => isAgy(m.id)) && isAgy(state.aiModel)) loadAgy(); // slow, so not awaited
   if (CONNECTED && !MODELS.some((m) => m.id === state.aiModel)) {
     state.aiModel = MODELS[0].id;
     saveLayout();
@@ -472,6 +581,7 @@ function connect() {
     if (m.type === "session") session = { model: state.aiModel, id: m.id };
     else if (m.type === "approval") showApproval(m);
     else if (m.type === "tool") showTool(m);
+    else if (m.type === "auth" && m.agent === "antigravity") showAgyAuth();
     else if (m.type === "changes") streaming.changes = { from: m.from, to: m.to, files: m.files };
     else if (m.type === "commit" && streaming.changes) streaming.changes.commit = m.hash ? { hash: m.hash } : { error: m.error };
     else if (m.type === "token") {
@@ -500,7 +610,7 @@ function paint() {
 const md = (text) => DOMPurify.sanitize(marked.parse(text));
 
 // ───────── approvals: Claude Code asks before each edit and command (server/src/agents.js) ─────────
-const TITLES = { Edit: "Edit file", Write: "Write file", Bash: "Run command", ExitPlanMode: "Approve plan", NotebookEdit: "Edit notebook", WebFetch: "Fetch web page" };
+const TITLES = { Edit: "Edit file", Write: "Write file", Delete: "Delete file", Bash: "Run command", ExitPlanMode: "Approve plan", NotebookEdit: "Edit notebook", WebFetch: "Fetch web page" };
 
 /** Freeze the text so far, put `node` under it, and continue the answer below. `saved`: its HTML for the history. */
 function insertBlock(node, saved = "") {
@@ -533,6 +643,7 @@ function showApproval(m) {
   const lines = (s, kind) => String(s ?? "").split("\n").slice(0, 300).map((l) => `<div class="ap-line ${kind}">${esc(l) || " "}</div>`).join("");
   const view = m.tool === "Edit" ? `<div class="ap-diff">${lines(i.old_string, "del")}${lines(i.new_string, "add")}</div>`
     : m.tool === "Write" ? `<div class="ap-diff">${lines(i.content, "add")}</div>`
+    : m.tool === "Delete" ? `<div class="muted">${esc(i.file_path ?? "")} will be deleted. Undo puts it back.</div>`
     : m.tool === "Bash" ? `<pre class="ap-cmd">${esc(i.command ?? "")}</pre>${i.description ? `<div class="muted">${esc(i.description)}</div>` : ""}`
     : m.tool === "ExitPlanMode" ? `<div class="md">${md(String(i.plan ?? ""))}</div>`
     : `<pre class="ap-cmd">${esc(JSON.stringify(i, null, 2))}</pre>`;
@@ -540,8 +651,8 @@ function showApproval(m) {
   const card = document.createElement("div");
   card.className = "approval";
   card.innerHTML = `
-    <div class="ap-head">${icon(m.tool === "Bash" ? "Terminal" : m.tool === "ExitPlanMode" ? "ListChecks" : "Pencil", 14)}
-      <b>${esc(TITLES[m.tool] ?? `Use ${m.tool}`)}</b>${target ? `<span class="muted" title="${esc(target)}">${esc(basename(target))}</span>` : ""}</div>
+    <div class="ap-head">${icon(m.tool === "Bash" ? "Terminal" : m.tool === "ExitPlanMode" ? "ListChecks" : m.tool === "Delete" ? "Trash" : "Pencil", 14)}
+      <b>${esc(m.tool === "Write" && i.replaces ? "Replace file" : TITLES[m.tool] ?? `Use ${m.tool}`)}</b>${target ? `<span class="muted" title="${esc(target)}">${esc(basename(target))}</span>` : ""}</div>
     ${view}
     <div class="ap-actions">
       <button class="btn" data-act="deny" data-id="${esc(m.id)}">Deny</button>
@@ -669,6 +780,8 @@ function onCopy(e) {
 }
 
 function setBusy(on) {
+  state.aiBusy = on;
+  emit("agent-busy"); // the phone's bottom bar shows a dot on Agent while it works
   sendBtn.classList.toggle("stop", on);
   sendBtn.title = on ? "Stop" : "Send (Enter)";
   sendBtn.innerHTML = icon(on ? "X" : "ArrowUp", 15);
