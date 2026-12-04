@@ -204,33 +204,48 @@ export function initWelcome(root) {
     else if (act === "clear") clearRecent();
     else if (act === "template") createFromTemplate(TEMPLATES[Number(b.dataset.i)]);
     else if (act === "tip") renderTip();
+    else if (act === "idea") {
+      const input = el.querySelector(".welcome-ask input");
+      input.value = b.dataset.text;
+      input.focus();
+    }
   });
 
   el.addEventListener("submit", (e) => {
     e.preventDefault();
     const input = el.querySelector(".welcome-ask input");
     const text = input.value.trim();
+    if (!text) return input.focus();
     showPanel("ai");
     prefillAgent(text);
     input.value = "";
   });
 }
 
+// one-click prompts under the ask box: they fill it, so you can edit before sending
+const IDEAS = [
+  "A landing page for a coffee shop",
+  "A to-do app in one HTML file",
+  "Explain this project to me",
+];
+
 function render() {
   const files = allFiles();
   const existing = new Set(files);
   const recentFiles = recent.filter((r) => existing.has(r.path)).slice(0, 5);
   const unsaved = state.tabs.filter((t) => t.content !== t.saved).length;
-  const where = state.mode === "local" ? esc(state.workspaceName) : state.mode === "server" ? "server" : "demo workspace";
-  const label = (text) => `<h4 class="w-label">// ${text}</h4>`;
-  const row = (cmd, text, keys = "") =>
-    `<button class="w-link" data-command="${cmd}"><span>${text}</span>${keys ? `<kbd class="desk">${keys}</kbd>` : ""}</button>`;
+  const where = state.mode === "local" ? esc(state.workspaceName) : state.mode === "server" ? "Rift workspace" : "Demo workspace";
+  const label = (text, extra = "") => `<div class="w-label-row"><h4 class="w-label">${text}</h4>${extra}</div>`;
+  const row = (cmd, ic, text, keys = "") =>
+    `<button class="w-link" data-command="${cmd}">${icon(ic, 15)}<span class="nm">${text}</span>${keys ? `<kbd class="desk">${keys}</kbd>` : ""}</button>`;
 
   el.innerHTML = `
     <div class="welcome-inner">
       <header class="w-head">
         <div class="w-mark">${logo(18)}<span>Rift</span></div>
-        <div class="w-meta">${where}<i></i>${files.length} file${files.length === 1 ? "" : "s"}${unsaved ? `<i></i>${unsaved} unsaved` : ""}</div>
+        <div class="w-meta" title="${state.mode === "server" ? esc(state.serverRoot) : ""}">
+          <span class="w-dot ${state.mode}"></span>${where}<i></i>${files.length} file${files.length === 1 ? "" : "s"}${unsaved ? `<i></i><span class="w-unsaved">${unsaved} unsaved</span>` : ""}
+        </div>
       </header>
 
       <div class="w-hello">
@@ -240,47 +255,52 @@ function render() {
       </div>
 
       <form class="welcome-ask">
-        <span class="prompt">›</span>
-        <input placeholder="Describe something to build. The agent takes it from here." autocomplete="off" spellcheck="false" />
-        <kbd class="desk">↵</kbd>
+        ${icon("Sparkles", 16)}
+        <input placeholder="Describe what you want to build…" autocomplete="off" spellcheck="false" aria-label="Ask the agent" />
+        <button class="w-send" type="submit" title="Send to the agent (Enter)" aria-label="Send">${icon("ArrowUp", 15)}</button>
       </form>
+      <div class="w-ideas">
+        ${IDEAS.map((t) => `<button class="w-idea" data-act="idea" data-text="${esc(t)}">${esc(t)}</button>`).join("")}
+      </div>
 
       <div class="welcome-cols">
         <section>
-          ${label("start")}
-          ${row("file.new", "New file", "Alt N")}
-          ${row("file.openFile", "Open file…", "Ctrl O")}
-          ${row("file.openFolder", "Open folder…", "Ctrl Alt O")}
-          ${row("file.import", "Import files…")}
-          ${state.mode === "local" ? row("file.closeFolder", `Close <em>${esc(state.workspaceName)}</em>`) : ""}
+          ${label("Start")}
+          ${row("file.new", "FilePlus", "New file", "Alt N")}
+          ${row("file.openFile", "File", "Open file…", "Ctrl O")}
+          ${row("file.openFolder", "FolderOpen", "Open folder…", "Ctrl Alt O")}
+          ${row("file.import", "Download", "Import files…")}
+          ${state.mode === "local" ? row("file.closeFolder", "X", `Close <em>${esc(state.workspaceName)}</em>`) : ""}
         </section>
         <section>
-          <div class="w-label-row">${label("recent")}<button class="h-action" data-act="clear" ${recentFiles.length ? "" : "hidden"}>clear</button></div>
+          ${label("Recent", `<button class="h-action" data-act="clear" ${recentFiles.length ? "" : "hidden"}>Clear</button>`)}
           <div class="recent-folders"></div>
           ${recentFiles.length
             ? recentFiles.map((r) => `
                 <div class="w-row">
                   <button class="w-link" data-act="recent" data-path="${esc(r.path)}" title="${esc(r.path)}">
-                    ${fileIcon(r.path, 14)}<span class="nm">${esc(basename(r.path))}</span>${dirname(r.path) ? `<span class="sub">${esc(dirname(r.path))}</span>` : ""}
+                    ${fileIcon(r.path, 15)}<span class="nm">${esc(basename(r.path))}</span>${dirname(r.path) ? `<span class="sub">${esc(dirname(r.path))}</span>` : ""}
                     <span class="when">${ago(r.t)}</span>
                   </button>
                   <button class="w-remove" data-act="rm-recent" data-path="${esc(r.path)}" title="Remove from Recent" aria-label="Remove ${esc(basename(r.path))} from Recent">${icon("X", 13)}</button>
                 </div>`).join("")
-            : `<p class="w-empty">Nothing yet. Files you open show up here.</p>`}
+            : `<p class="w-empty">Nothing yet. Files and folders you open show up here.</p>`}
         </section>
       </div>
 
       <section class="w-templates">
-        ${label("new from a template")}
-        ${TEMPLATES.map((t, i) => `
-          <button class="w-tpl" data-act="template" data-i="${i}">
-            <span class="file">${fileIcon(t.path, 14)}${esc(t.path)}</span>
-            <span class="desc">${esc(t.desc)}</span>
-            <span class="go">create ${icon("ArrowRight", 13)}</span>
-          </button>`).join("")}
+        ${label("New from a template")}
+        <div class="w-tpl-grid">
+          ${TEMPLATES.map((t, i) => `
+            <button class="w-tpl" data-act="template" data-i="${i}" title="Create ${esc(t.path)}">
+              <span class="w-tpl-icon" style="color:${t.color}">${icon(t.icon, 16)}</span>
+              <span class="name">${esc(t.title)}</span>
+              <span class="desc">${esc(t.desc)}</span>
+            </button>`).join("")}
+        </div>
       </section>
 
-      <button class="welcome-tip" data-act="tip" title="Another tip"></button>
+      <button class="welcome-tip" data-act="tip" title="Show another tip">${icon("Lightbulb", 13)}<span></span></button>
     </div>`;
   renderTip();
   renderFolders();
@@ -301,8 +321,8 @@ async function renderFolders() {
       return `
         <div class="w-row">
           <button class="w-link" data-act="folder" data-i="${i}" title="Reopen folder ${esc(f.name)}">
-            ${icon("Folder", 14, "#8a8fa0")}<span class="nm">${esc(f.name)}/</span>
-            <span class="when">${pending ? "reopen" : "folder"}</span>
+            ${icon("Folder", 15, "#8a8fa0")}<span class="nm">${esc(f.name)}</span><span class="sub">folder on this device</span>
+            <span class="when">${pending ? "reopen" : ""}</span>
           </button>
           <button class="w-remove" data-act="rm-folder" data-i="${i}" title="Remove from Recent" aria-label="Remove ${esc(f.name)} from Recent">${icon("X", 13)}</button>
         </div>`;
@@ -335,7 +355,7 @@ let tipIndex = Math.floor(Math.random() * TIPS.length);
 function renderTip() {
   tipIndex = (tipIndex + 1) % TIPS.length;
   const tip = el.querySelector(".welcome-tip");
-  if (tip) tip.innerHTML = `<span class="tip-k">tip</span><span>${esc(TIPS[tipIndex])}</span>`;
+  if (tip) tip.querySelector("span").textContent = TIPS[tipIndex];
 }
 
 /** Pick a free file name: page.html → page-2.html → page-3.html … */

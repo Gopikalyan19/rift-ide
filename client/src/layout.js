@@ -95,7 +95,7 @@ export function showPanel(name) {
 export function setSidebarView(view) {
   state.sidebarView = view;
   showPanel("files");
-  if (view === "search") requestAnimationFrame(() => document.querySelector("#search input")?.focus());
+  if (view === "search") requestAnimationFrame(() => document.querySelector("#search .sx-query")?.focus());
 }
 
 export function setPanelTab(tab) {

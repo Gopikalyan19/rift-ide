@@ -69,7 +69,7 @@ export async function openFolder() {
   // Fallback: copy the folder's files into the browser workspace
   const files = await pickFiles({ directory: true });
   if (!files.length) return;
-  if (state.mode === "local") await switchWorkspace("demo");
+  if (state.mode === "local") await switchWorkspace(state.server ? "server" : "demo");
   const count = await importInto("", files);
   toast(`Copied ${count} file${count === 1 ? "" : "s"} into the browser workspace (this browser can't edit folders in place).`);
 }
@@ -87,7 +87,8 @@ export async function reopenFolder(handle) {
 export async function closeFolder() {
   if (state.mode !== "local") return;
   const name = state.workspaceName;
-  if (await switchWorkspace("demo")) toast(`Closed "${name}"`);
+  // back to the backend's workspace when it's running, otherwise to the browser one
+  if (await switchWorkspace(state.server ? "server" : "demo")) toast(`Closed "${name}"`);
 }
 
 /** On startup: reopen the last folder automatically if the browser still allows it. */

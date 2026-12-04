@@ -21,7 +21,7 @@ import {
   refreshTree, openFile, saveFile, saveAll, closeTab, closeOthers, createEntry, renameEntry, resetDemoFiles,
 } from "./files.js";
 import { initExplorer, collapseAll } from "./panels/explorer.js";
-import { initSearch } from "./panels/search.js";
+import { initSearch, focusSearch, refresh as searchRefresh, clearResults as searchClear, collapseAll as searchCollapse, toggleReplace as searchToggleReplace } from "./panels/search.js";
 import { initViews } from "./panels/views.js";
 import { initTabs } from "./panels/tabs.js";
 import { initEditor, getView } from "./panels/editor.js";
@@ -106,7 +106,12 @@ function registerCommands() {
     // ── view
     { id: "view.sidebar", title: "Toggle Primary Side Bar", icon: "PanelLeft", keys: "Ctrl+B", run: () => toggle("sidebar") },
     { id: "view.explorer", title: "Explorer", icon: "Files", keys: "Ctrl+Shift+E", run: () => setSidebarView("files") },
-    { id: "view.search", title: "Search", icon: "Search", keys: "Ctrl+Shift+F", run: () => setSidebarView("search") },
+    { id: "view.search", title: "Search", icon: "Search", keys: "Ctrl+Shift+F", run: () => { setSidebarView("search"); focusSearch(); } },
+    { id: "search.replace", title: "Replace in Files", icon: "Replace", keys: "Ctrl+Shift+H", run: () => { setSidebarView("search"); focusSearch({ replace: true }); } },
+    { id: "search.refresh", title: "Search: Refresh", icon: "RefreshCw", run: () => searchRefresh() },
+    { id: "search.clear", title: "Search: Clear Search Results", icon: "Eraser", run: () => searchClear() },
+    { id: "search.collapse", title: "Search: Collapse / Expand All", icon: "ChevronsDownUp", run: () => searchCollapse() },
+    { id: "search.toggleReplace", title: "Search: Toggle Replace", icon: "Replace", run: () => { setSidebarView("search"); searchToggleReplace(); } },
     { id: "view.scm", title: "Source Control", icon: "GitBranch", keys: "Ctrl+Shift+G", run: () => setSidebarView("scm") },
     { id: "view.debug", title: "Run and Debug", icon: "Bug", keys: "Ctrl+Shift+D", run: () => setSidebarView("debug") },
     { id: "view.extensions", title: "Extensions", icon: "Blocks", keys: "Ctrl+Shift+X", run: () => setSidebarView("extensions") },

@@ -44,7 +44,7 @@ export function initAI(root) {
     <form class="composer">
       <div class="composer-box">
         <div class="ctx-row"></div>
-        <textarea rows="2" placeholder="Plan, search, build anything"></textarea>
+        <textarea rows="2" placeholder="Ask anything"></textarea>
         <div class="composer-foot">
           <button type="button" class="pill mode" data-act="mode"></button>
           <button type="button" class="pill" data-act="model"></button>
@@ -93,6 +93,8 @@ function onClick(e) {
   else if (act === "cp-diff") openCheckpointDiff(b.dataset.from, b.dataset.to, b.dataset.path);
   else if (act === "cp-undo" || act === "cp-redo") restoreCheckpoint(b);
   else if (act === "retry") loadModels();
+  else if (act.startsWith("claude-")) claudeAction(act, b);
+  else if (act === "reconnect") reconnect();
   else if (act === "close") document.querySelector('.tb-right [data-toggle="ai"]').click();
   else if (act === "mode") pickMode(b);
   else if (act === "model") pickModel(b);
@@ -113,14 +115,88 @@ function onClick(e) {
 let CONNECTED = false;
 const GUIDE = "https://github.com/Gopikalyan19/rift-ide/blob/main/docs/05-build-guide.md#step-10-ai-chat";
 
+// Claude Code's sign-in, like the VS Code extension: { installed, loggedIn, method, plan, email, login: { url, error } | null }
+let claude = null;
+let claudePoll = null;
+const isClaude = (id) => /^claude-code:/.test(id);
+const PLAN = { pro: "Claude Pro", max: "Claude Max", team: "Claude Team", enterprise: "Claude Enterprise" };
+
+async function loadClaude() {
+  claude = await fetch("/api/agent/claude").then((r) => (r.ok ? r.json() : null), () => null);
+  return claude;
+}
+
+/** Keep asking while the browser sign-in is open; stop once it's done, failed or cancelled. */
+function watchLogin() {
+  clearInterval(claudePoll);
+  claudePoll = setInterval(async () => {
+    await loadClaude();
+    if (!claude || claude.loggedIn || !claude.login || claude.login.error) clearInterval(claudePoll);
+    if (claude?.loggedIn) toast(`Signed in to Claude Code${claude.plan ? ` (${PLAN[claude.plan] ?? claude.plan})` : ""}`);
+    if (!started) renderEmpty();
+  }, 2000);
+}
+
+async function claudeAction(act, b) {
+  const post = (url, data) => fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(data ?? {}) });
+  if (act === "claude-login") {
+    await post("/api/agent/claude/login", { method: b.dataset.method });
+    claude = { ...claude, login: { url: null, error: null } };
+    renderEmpty();
+    watchLogin();
+  } else if (act === "claude-code") {
+    const field = body.querySelector(".signin-code input");
+    if (!field.value.trim()) return field.focus();
+    await post("/api/agent/claude/code", { code: field.value });
+    field.value = "";
+  } else if (act === "claude-cancel") {
+    clearInterval(claudePoll);
+    await post("/api/agent/claude/cancel");
+    await loadClaude();
+    renderEmpty();
+  } else if (act === "claude-logout") {
+    await post("/api/agent/claude/logout");
+    await loadClaude();
+    renderEmpty();
+  }
+}
+
+function renderSignIn() {
+  const waiting = claude.login && !claude.login.error;
+  body.innerHTML = `
+    <div class="agent-empty signin">
+      <div class="ae-icon">${icon("Claude", 28)}</div>
+      <h3>Sign in to Claude Code</h3>
+      ${waiting
+        ? `<p>Finish signing in in the browser window that just opened. This panel updates by itself.</p>
+          ${claude.login.url ? `<p class="signin-url">No window? <a href="${esc(claude.login.url)}" target="_blank" rel="noopener">Open the sign-in page</a></p>` : ""}
+          <div class="signin-code"><input placeholder="Code from the browser, if shown" /><button class="btn xs" data-act="claude-code">Submit</button></div>
+          <button class="signin-link" data-act="claude-cancel">Cancel</button>`
+        : `<p>Use your Claude subscription or an Anthropic Console account. Your login stays with Claude Code; Rift never sees it.</p>
+          ${claude.login?.error ? `<p class="signin-error">${esc(claude.login.error)}</p>` : ""}
+          <button class="signin-opt" data-act="claude-login" data-method="claudeai"><b>Claude subscription</b><span>Pro, Max, Team or Enterprise</span></button>
+          <button class="signin-opt" data-act="claude-login" data-method="console"><b>Anthropic Console</b><span>Pay as you go with API credits</span></button>`}
+    </div>`;
+}
+
 function renderEmpty() {
   started = false;
+  if (!state.server) {
+    body.innerHTML = `
+      <div class="agent-empty">
+        <div class="ae-icon">${icon("Sparkles", 24)}</div>
+        <p>The agent runs on the Rift backend, which isn't answering. Start it with <code>client/start-dev.cmd</code> (or <code>npm run dev</code> in <code>server/</code>), then try again.</p>
+        <div class="suggestions"><button class="suggestion" data-act="reconnect">Try again</button></div>
+      </div>`;
+    return;
+  }
+  if (CONNECTED && isClaude(state.aiModel) && claude && claude.installed && !claude.loggedIn) return renderSignIn();
   if (!CONNECTED) {
     body.innerHTML = `
       <div class="agent-connect">
         <div class="ac-icon">${icon("Sparkles", 20)}</div>
         <h3>Connect a model</h3>
-        ${state.mode === "server"
+        ${state.server
           ? `<p>The agent runs on a free model you choose. None was found, so messages can't be sent yet. You can still write a draft below.</p>
         <div class="ac-options">
           <div class="ac-opt"><b>Claude Code</b><span>Your Claude subscription · edits files</span><code>irm https://claude.ai/install.ps1 | iex</code><code>claude auth login</code></div>
@@ -144,17 +220,17 @@ function renderEmpty() {
   const agent = /^(claude-code|codex):/.test(state.aiModel);
   body.innerHTML = `
     <div class="agent-empty">
-      <div class="ae-icon">${modelIcon(state.aiModel, 22)}</div>
-      <h3>What should we build?</h3>
+      <div class="ae-icon">${modelIcon(state.aiModel, 28)}</div>
       <p>${agent
-        ? `<b>${esc(model?.label ?? "")}</b> reads your workspace, edits files and runs commands. ${state.aiMode === "auto" ? "In Auto mode it works without asking, and Undo is one click." : state.aiMode === "agent" ? "It asks before every change." : "In this mode it won't change files."}`
-        : `Chat with <b>${esc(model?.label ?? "a model")}</b> about your code. Pick Claude Code or Codex to let it edit files.`}</p>
+        ? `${esc(model?.label ?? "")} can read your workspace, edit files and run commands. ${state.aiMode === "auto" ? "Auto mode: no questions, Undo is one click." : state.aiMode === "agent" ? "It asks before every change." : "This mode doesn't change files."}`
+        : `Chat with ${esc(model?.label ?? "a model")} about your code. Pick Claude Code or Codex to let it edit files.`}</p>
       <div class="suggestions">
-        <button class="suggestion" data-act="suggest" data-text="Explain what this file does">${icon("Sparkles", 15)}<span>Explain this file</span></button>
-        <button class="suggestion" data-act="suggest" data-text="Find bugs in this file and suggest fixes">${icon("Bug", 15)}<span>Find bugs and suggest fixes</span></button>
-        <button class="suggestion" data-act="suggest" data-text="Add a dark mode toggle to index.html">${icon("Zap", 15)}<span>Add a dark mode toggle</span></button>
-        <button class="suggestion" data-act="suggest" data-text="Write a README for this project">${icon("FileText", 15)}<span>Write a README</span></button>
+        <button class="suggestion" data-act="suggest" data-text="Explain what this file does">Explain this file</button>
+        <button class="suggestion" data-act="suggest" data-text="Find bugs in this file and suggest fixes">Find bugs and suggest fixes</button>
+        <button class="suggestion" data-act="suggest" data-text="Write a README for this project">Write a README</button>
       </div>
+      ${state.mode === "local" ? `<p class="ae-note">The agent works in the Rift workspace (${esc(state.serverRoot)}), not in the folder you opened.</p>` : ""}
+      ${isClaude(state.aiModel) && claude?.loggedIn ? `<div class="ae-account">${esc(claude.method === "console" ? "Anthropic Console" : PLAN[claude.plan] ?? "Claude")}${claude.email ? ` · ${esc(claude.email)}` : ""} · <button class="signin-link" data-act="claude-logout">Sign out</button></div>` : ""}
     </div>`;
 }
 
@@ -351,10 +427,18 @@ export function prefillAgent(text) {
 }
 
 /** Ask the backend which models are available, and pick one if none is chosen yet. */
+/** "Try again" when the backend was down: once it answers, reload so files, terminal and agent all use it. */
+async function reconnect() {
+  const r = await fetch("/api/info", { signal: AbortSignal.timeout(4000) }).catch(() => null);
+  if (r?.ok && (r.headers.get("content-type") ?? "").includes("json")) location.reload();
+  else toast("The backend still isn't answering", true);
+}
+
 async function loadModels() {
-  if (state.mode !== "server") MODELS = [];
+  if (!state.server) MODELS = [];
   else MODELS = await fetch("/api/ai/models").then((r) => (r.ok ? r.json() : []), () => []);
   CONNECTED = MODELS.length > 0;
+  if (MODELS.some((m) => isClaude(m.id))) await loadClaude();
   if (CONNECTED && !MODELS.some((m) => m.id === state.aiModel)) {
     state.aiModel = MODELS[0].id;
     saveLayout();
@@ -483,7 +567,7 @@ function answer(btn, allow, always = false) {
 
 // ───────── chat history (server/src/chats.js) ─────────
 function saveChat() {
-  if (state.mode !== "server" || !transcript.length) return;
+  if (!state.server || !transcript.length) return;
   fetch(`/api/chats/${chatId}`, {
     method: "PUT", headers: { "content-type": "application/json" },
     body: JSON.stringify({ title: transcript[0].text.slice(0, 80), model: state.aiModel, mode: state.aiMode, session: session?.id ?? null, messages: transcript }),
@@ -491,7 +575,7 @@ function saveChat() {
 }
 
 async function openHistory(anchor) {
-  if (state.mode !== "server") return toast("Chat history needs the Rift backend");
+  if (!state.server) return toast("Chat history needs the Rift backend");
   const chats = await fetch("/api/chats").then((r) => (r.ok ? r.json() : []), () => []);
   if (!chats.length) return toast("No saved chats yet");
   const r = anchor.getBoundingClientRect();

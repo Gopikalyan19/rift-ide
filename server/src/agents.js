@@ -211,3 +211,74 @@ function codexLine(out) {
     if (ev.type === "turn.failed" || ev.type === "error") return ev.error?.message ?? ev.message ?? "Codex failed";
   };
 }
+
+// ───────── Claude Code sign-in, like the VS Code extension: status, browser login, sign out ─────────
+// Rift only runs the official `claude auth …` commands; the login itself stays in Claude Code's own config.
+let login = null; // { child, url, output, error } while `claude auth login` is waiting for the browser
+
+const runJson = (args) => new Promise((resolve) => {
+  try {
+    const child = start(findClaude(), args, {});
+    let out = "";
+    child.stdout.on("data", (d) => (out += d));
+    child.on("error", () => resolve(null));
+    child.on("close", () => { try { resolve(JSON.parse(out)); } catch { resolve(null); } });
+    setTimeout(() => { child.kill(); resolve(null); }, 15000);
+  } catch { resolve(null); }
+});
+
+/** GET /api/agent/claude: installed? signed in? which plan? Plus the state of a login in progress. */
+export async function claudeStatus() {
+  const s = await runJson(["auth", "status", "--json"]);
+  const pending = login && { url: login.url ?? null, error: login.error ?? null };
+  if (!s) return { installed: !!(await version(findClaude())), loggedIn: false, login: pending };
+  return {
+    installed: true,
+    loggedIn: !!s.loggedIn,
+    method: s.authMethod ?? null, // "claude.ai" | "console" | …
+    plan: s.subscriptionType ?? null, // "pro" | "max" | …
+    email: s.email ?? null,
+    login: s.loggedIn ? null : pending,
+  };
+}
+
+/** POST /api/agent/claude/login { method: "claudeai" | "console" }: starts the browser sign-in. */
+export function claudeLogin(method) {
+  if (login?.child && login.child.exitCode === null) return { started: true };
+  const flag = method === "console" ? "--console" : "--claudeai";
+  const child = start(findClaude(), ["auth", "login", flag], {});
+  login = { child, url: null, output: "", error: null };
+  const read = (d) => {
+    login.output = (login.output + d).slice(-4000);
+    login.url ??= login.output.match(/https:\/\/\S+/)?.[0] ?? null; // shown in the panel in case no browser opens
+  };
+  child.stdout.on("data", read);
+  child.stderr.on("data", read);
+  child.on("error", (e) => (login.error = e.message));
+  child.on("close", (code) => {
+    if (code === 0) login = null;
+    else if (login) { login.error ??= login.output.trim().split("\n").pop() || "Sign-in didn't finish."; login.child = null; }
+  });
+  setTimeout(() => child.exitCode === null && child.kill(), 10 * 60 * 1000); // give up after 10 minutes
+  return { started: true };
+}
+
+/** POST /api/agent/claude/code { code }: for the sign-in page that shows a code to paste back. */
+export function claudeLoginCode(code) {
+  if (!login?.child || login.child.exitCode !== null) throw Object.assign(new Error("No sign-in is waiting"), { status: 409 });
+  login.child.stdin.write(`${String(code).trim()}\n`);
+  return { ok: true };
+}
+
+export function claudeLoginCancel() {
+  login?.child?.kill();
+  login = null;
+  return { ok: true };
+}
+
+/** POST /api/agent/claude/logout */
+export const claudeLogout = () => new Promise((resolve) => {
+  const child = start(findClaude(), ["auth", "logout"], {});
+  child.on("close", () => resolve({ ok: true }));
+  child.on("error", () => resolve({ ok: false }));
+});

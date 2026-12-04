@@ -8,12 +8,14 @@ import { state, emit } from "./store.js";
 
 export async function initApi() {
   try {
-    const res = await fetch("/api/info", { signal: AbortSignal.timeout(1500) });
+    const res = await fetch("/api/info", { signal: AbortSignal.timeout(4000) });
     const isJson = (res.headers.get("content-type") ?? "").includes("application/json");
-    state.mode = res.ok && isJson ? "server" : "demo";
+    state.server = res.ok && isJson;
+    if (state.server) state.serverRoot = (await res.json()).root ?? "";
   } catch {
-    state.mode = "demo";
+    state.server = false;
   }
+  state.mode = state.server ? "server" : "demo";
   emit("mode");
   return state.mode;
 }

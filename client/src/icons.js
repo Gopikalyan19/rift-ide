@@ -7,7 +7,7 @@ import {
   FolderOpen, FolderPlus, GitBranch, Globe, Image, Infinity as InfinityIcon, Info, ListChecks,
   Download, Lightbulb, Maximize2, Radio, Server, Menu, MessageSquare, Minus, Monitor, Moon, TextWrap, PanelBottom, PanelLeft, PanelRight, Palette, Pencil, Play, Plus, Redo2, RefreshCw,
   RotateCw, Save, Search, Send, Settings, Sparkles, SquarePen, Terminal, Trash,
-  TriangleExclamationPoint, Undo2, X, Zap,
+  TriangleExclamationPoint, Undo2, X, Zap, CaseSensitive, WholeWord, Regex, Replace, ReplaceAll, ChevronsUpDown,
 } from "lucide";
 
 const ICONS = {
@@ -17,18 +17,23 @@ const ICONS = {
   FolderOpen, FolderPlus, GitBranch, Globe, Image, Infinity: InfinityIcon, Info, ListChecks,
   Download, Lightbulb, Maximize2, Radio, Server, Menu, MessageSquare, Minus, Monitor, Moon, TextWrap, PanelBottom, PanelLeft, PanelRight, Palette, Pencil, Play, Plus, Redo2, RefreshCw,
   RotateCw, Save, Search, Send, Settings, Sparkles, SquarePen, Terminal, Trash,
-  Warning: TriangleExclamationPoint, Undo2, X, Zap,
+  Warning: TriangleExclamationPoint, Undo2, X, Zap, CaseSensitive, WholeWord, Regex, Replace, ReplaceAll, ChevronsUpDown,
 };
 
-// Claude's orange spark (not in Lucide): rays from the centre
-const CLAUDE_RAYS = [0, 40, 80, 120, 160, 200, 240, 280, 320].map((a, i) => {
-  const r = (a * Math.PI) / 180, len = i % 2 ? 8.5 : 10.5;
-  return `M12 12L${(12 + len * Math.sin(r)).toFixed(2)} ${(12 - len * Math.cos(r)).toFixed(2)}`;
+// Claude's orange burst (not in Lucide): solid rays, wide at the centre and tapering to a point,
+// with slightly uneven angles and lengths so it looks hand-drawn rather than like an asterisk.
+const CLAUDE_RAYS = [
+  [0, 10.6], [31, 9.2], [58, 10.2], [92, 8.9], [119, 10.4], [148, 9.4],
+  [181, 10.5], [209, 8.8], [238, 10.1], [271, 9.3], [299, 10.6], [329, 9],
+].map(([deg, len]) => {
+  const a = (deg * Math.PI) / 180, s = Math.sin(a), c = Math.cos(a), w = 0.9;
+  const p = (x, y) => `${(12 + x).toFixed(2)} ${(12 + y).toFixed(2)}`;
+  return `M${p(-c * w, -s * w)}L${p(s * len, -c * len)}L${p(c * w, s * w)}Z`;
 }).join("");
 
 export function icon(name, size = 16, color) {
   if (name === "Claude")
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="flex-shrink:0" fill="none" stroke="${color ?? "#d97757"}" stroke-width="2.6" stroke-linecap="round"><path d="${CLAUDE_RAYS}"/></svg>`;
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" style="flex-shrink:0" fill="${color ?? "#d97757"}" stroke="${color ?? "#d97757"}" stroke-width="1.1" stroke-linejoin="round"><path d="${CLAUDE_RAYS}"/><circle cx="12" cy="12" r="1.3"/></svg>`;
   const node = ICONS[name];
   if (!node) return "";
   const svg = createElement(node, { width: size, height: size, "stroke-width": 1.6 });
