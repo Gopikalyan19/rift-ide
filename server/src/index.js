@@ -10,7 +10,7 @@ import * as run from "./run.js";
 import { eventsWss, watchWorkspace } from "./watcher.js";
 import { gitRouter } from "./git.js";
 import { agentWss, listModels } from "./ai.js";
-import { permissionRoute } from "./agents.js";
+import { permissionRoute, claudeStatus, claudeLogin, claudeLoginCode, claudeLoginCancel, claudeLogout } from "./agents.js";
 import { chatsRouter } from "./chats.js";
 import { checkpointsRouter } from "./checkpoints.js";
 
@@ -102,6 +102,12 @@ app.get("/api/search", async (req, res) => {
 app.use("/api/git", gitRouter);
 app.get("/api/ai/models", async (_req, res) => res.json(await listModels()));
 app.post("/api/agent/permission", permissionRoute); // Claude Code's permission hook (this computer, per-run token)
+// Claude Code sign-in from the Agent panel (this computer only: it shows the account and runs `claude auth`)
+app.get("/api/agent/claude", localOnly, async (_req, res) => res.json(await claudeStatus()));
+app.post("/api/agent/claude/login", localOnly, (req, res) => res.json(claudeLogin(req.body?.method)));
+app.post("/api/agent/claude/code", localOnly, (req, res) => res.json(claudeLoginCode(req.body?.code ?? "")));
+app.post("/api/agent/claude/cancel", localOnly, (_req, res) => res.json(claudeLoginCancel()));
+app.post("/api/agent/claude/logout", localOnly, async (_req, res) => res.json(await claudeLogout()));
 app.use("/api/chats", chatsRouter);
 app.use("/api/checkpoints", checkpointsRouter);
 

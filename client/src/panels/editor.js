@@ -142,7 +142,7 @@ export function initEditor(host) {
     if (path === currentPath) view.dispatch(tr);
     else states.set(path, st.update(tr).state);
   });
-  on("reveal", ({ path, line }) => path === currentPath && revealLine(line));
+  on("reveal", ({ path, line, col, len }) => path === currentPath && revealLine(line, col, len));
   on("layout", () => view.requestMeasure());
   // an extension was enabled/disabled: re-apply language support to every open file
   // theme changed in Settings: re-theme every open file
@@ -209,11 +209,12 @@ function show() {
   reportCursor(s);
 }
 
-function revealLine(n) {
+function revealLine(n, col, len) {
   const doc = view.state.doc;
   const line = doc.line(Math.max(1, Math.min(n, doc.lines)));
+  const at = col == null ? line.from : Math.min(line.from + col, doc.length);
   view.dispatch({
-    selection: { anchor: line.from },
+    selection: { anchor: at, head: len ? Math.min(at + len, doc.length) : at }, // search results select the match
     effects: [EditorView.scrollIntoView(line.from, { y: "center" }), flash.of(line.from)],
   });
   view.focus();

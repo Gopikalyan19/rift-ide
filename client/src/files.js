@@ -35,7 +35,8 @@ export function openVirtual(path, title, data) {
   emit("open", path);
 }
 
-export async function openFile(path, line) {
+/** Open a file; with `line` scroll to it, with `sel` ({ col, len }) also select that range on the line. */
+export async function openFile(path, line, sel) {
   for (const [prefix, opener] of virtualOpeners) if (path.startsWith(prefix)) return opener(path);
   try {
     if (!state.tabs.some((t) => t.path === path)) {
@@ -52,7 +53,7 @@ export async function openFile(path, line) {
     emit("tabs");
     emit("active");
     emit("open", path);
-    if (line) emit("reveal", { path, line });
+    if (line) emit("reveal", { path, line, ...sel });
   } catch (e) {
     toast(e.message, true);
   }

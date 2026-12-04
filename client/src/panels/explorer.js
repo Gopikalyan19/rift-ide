@@ -58,7 +58,7 @@ function section(key, title, body, extra = "") {
   return `
     <div class="section">
       <div class="section-head" data-section="${key}">
-        <span class="chev${open ? " open" : ""}">${icon("ChevronRight", 16)}</span>${title}${extra}
+        <span class="chev${open ? " open" : ""}">${icon("ChevronRight", 14)}</span>${title}${extra}
       </div>
       ${open ? `<div class="section-body">${body}</div>` : ""}
     </div>`;
@@ -74,12 +74,12 @@ function render() {
           <span class="tree-desc">${t.virtual ? "" : esc(dirname(t.path))}</span>
           ${isDirty(t) ? `<span class="tree-dirty"></span>` : `<button class="row-close icon-btn xs" data-close="${esc(t.path)}" title="Close">${icon("X", 14)}</button>`}
         </div>`).join("")
-    : `<div class="tree-empty" style="padding:4px 26px">No editors open</div>`;
+    : `<div class="tree-empty">No editors open</div>`;
 
   const tree = state.tree.length
     ? state.tree.map((n) => nodeHtml(n, 0)).join("")
     : `<div class="tree-empty">This folder is empty.
-        <div style="display:grid;gap:8px;margin-top:12px">
+        <div class="tree-empty-actions">
           <button class="btn primary block" data-command="file.openFolder">Open Folder</button>
           <button class="btn block" data-command="file.new">New File</button>
           <button class="btn block" data-command="file.import">Import Files</button>
