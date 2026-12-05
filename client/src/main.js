@@ -311,9 +311,9 @@ function hideBoot() {
 
 // A /live/… address opened before the Live Server was installed lands on Rift itself.
 // Install the server, then reload: the page is then served from the workspace.
-if (location.pathname.startsWith("/live/")) {
+if (location.pathname.startsWith(`${import.meta.env.BASE_URL}live/`)) {
   document.body.innerHTML = `<p style="font:14px system-ui;color:#8a8a9e;padding:2rem;background:#0d0d12;margin:0;min-height:100vh">Starting Rift Live Server…</p>`;
-  navigator.serviceWorker?.register("/sw.js", { scope: "/live/" })
+  navigator.serviceWorker?.register(`${import.meta.env.BASE_URL}sw.js`, { scope: `${import.meta.env.BASE_URL}live/` })
     .then(() => navigator.serviceWorker.ready)
     .then(() => location.reload());
 } else {

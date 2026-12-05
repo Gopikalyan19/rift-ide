@@ -4,6 +4,8 @@ import tailwindcss from "@tailwindcss/vite";
 const backend = `localhost:${process.env.RIFT_SERVER_PORT ?? 4000}`; // the Rift server (server/), PORT there
 
 export default defineConfig({
+  // "/" everywhere except the public demo on GitHub Pages, which builds with RIFT_BASE=/<repo>/app/
+  base: process.env.RIFT_BASE ?? "/",
   plugins: [tailwindcss()],
   server: {
     host: true, // lets your phone on the same Wi-Fi open the dev server

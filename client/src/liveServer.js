@@ -22,7 +22,7 @@ export async function initLiveServer() {
   navigator.serviceWorker.addEventListener("message", onRequest);
   navigator.serviceWorker.startMessages?.();
   try {
-    const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/live/" });
+    const reg = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: `${import.meta.env.BASE_URL}live/` });
     const worker = reg.active ?? reg.installing ?? reg.waiting;
     if (reg.active) live.ready = true;
     else worker?.addEventListener("statechange", () => {
@@ -56,7 +56,7 @@ async function onRequest(event) {
 
 export const isLive = () => live.supported && live.ready && live.enabled;
 export const liveUrl = (path = "") =>
-  `${location.origin}/live/${path.split("/").map(encodeURIComponent).join("/")}`;
+  `${location.origin}${import.meta.env.BASE_URL}live/${path.split("/").map(encodeURIComponent).join("/")}`;
 
 /** Which page to open: the active HTML file, else index.html, else the first HTML file. */
 function startPage() {

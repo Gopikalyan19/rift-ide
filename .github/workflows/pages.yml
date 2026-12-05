@@ -1,0 +1,61 @@
+# Publishes the landing page and a public demo of Rift to GitHub Pages:
+#   https://<owner>.github.io/<repo>/       the landing page (landing/)
+#   https://<owner>.github.io/<repo>/app/   the Rift client in demo mode (no backend: files stay in the visitor's browser)
+# The demo has no server behind it, so there is no terminal and nothing on any machine to reach; it is safe to share.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths: [client/**, landing/**, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Build the demo app
+        working-directory: client
+        env:
+          RIFT_BASE: /${{ github.event.repository.name }}/app/
+        run: |
+          npm ci
+          npm run build
+
+      - name: Assemble the site
+        run: |
+          mkdir -p _site
+          cp -r landing/. _site/
+          cp -r client/dist _site/app
+          touch _site/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
